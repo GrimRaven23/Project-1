@@ -72,6 +72,25 @@ services:
     networks:
       - telco_net
 
+  # Local SMTP catcher. The app relays to this (SMTP_HOST=mailpit,
+  # SMTP_PORT=1025); messages are captured, never delivered, and visible in
+  # the web UI at http://localhost:8025. Replaces real corporate SMTP
+  # credentials for local development.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: telcoqualify-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP submission (app -> here)
+      - "127.0.0.1:8025:8025" # Web UI (developer opens this)
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8025/api/v1/info"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - telco_net
+
 volumes:
   telco_db_data:
   telco_redis_data:

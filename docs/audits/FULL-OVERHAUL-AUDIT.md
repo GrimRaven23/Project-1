@@ -166,12 +166,13 @@ Known minor waste: the dashboard fires `GET /api/experts` even for roles that al
 | F-DB-01 | Persistence | **P0 / CRITICAL** | All data in process memory; lost on restart; no DB driver in dependencies. |
 | F-DB-02 | Infrastructure | **P1 / HIGH** | `docker-compose.yml` advertises Postgres+Redis the app never connects to — misleading contract for every future developer. |
 | F-MAIL-01 | Email | **P1 / HIGH** | No mail subsystem of any kind; no notification abstraction. |
-| F-DX-01 | Developer experience | **P1 / HIGH** | `next dev` port-fallback + shared `.next` silently breaks client JS (root-caused login failure). |
+| F-DX-01 | Developer experience | **P1 / HIGH** | `next dev` port-fallback + shared `.next` silently breaks client JS (root-caused login failure). **Second instance confirmed 2026-10-24:** running `npm run build` while `npm run dev` was live overwrote `.next` and crashed the dev server with `Cannot find module './chunks/vendor-chunks/next.js'`. Fix requires: single-start guard + build/dev separation (separate `distDir` or documented stop-first workflow). |
 | F-OPS-01 | Observability | **P2 / MEDIUM** | No `/health/ready`, no metrics, no request/correlation IDs, no structured-logger audit of API errors. |
 | F-SEC-01 | Security headers | **P2 / MEDIUM** | No Content-Security-Policy; no HSTS (deployment-dependent, must be verified behind TLS). |
 | F-TEST-01 | Testing | **P1 / HIGH** | Zero E2E coverage; the four required E2E journeys (login, customer, case, expert flow) do not exist. |
 | F-TEST-02 | Testing | **P2 / MEDIUM** | No automated IDOR/privilege-escalation test suite despite server-side guards existing. |
 | F-UX-01 | Frontend | **P3 / LOW** | Dashboard requests a route it is not permitted to read (guaranteed 403 noise). |
+| F-UX-03 | Frontend | **P3 / LOW** | Navbar notification Bell is decorative: hardcoded `animate-ping` dots with no backing data — a fake counter (violates "no fake metrics"). |
 | F-UX-02 | Information completeness | **P2 / MEDIUM** | Case/customer pages' information completeness not yet audited against the "7 questions" checklist (§23 of master prompt). |
 | F-I18N-01 | Localization | **P3 / LOW** | FR/EN resources exist but full-string coverage is unverified (UNKNOWN). |
 | F-CAT-01 | Catalog | **P2 / MEDIUM** | No catalog versioning → historical cases could lose context when products change. |

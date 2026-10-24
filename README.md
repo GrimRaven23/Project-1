@@ -137,6 +137,28 @@ npm run dev
 
 The application will be available at: **http://localhost:3000**
 
+> **Storage**: with no `DATABASE_URL` set, the app uses an embedded Postgres
+> engine (PGlite) under `.data/pglite` — no infrastructure to install, and
+> your data survives restarts. Set `DATABASE_URL` to use a real PostgreSQL
+> (required in production; the app refuses to start without it).
+
+### 4b. Local Email (development)
+
+Development mail is captured locally — **no corporate SMTP credentials needed**:
+
+1. Start a local SMTP catcher, either:
+   - `docker compose -f docker/docker-compose.yml up -d mailpit`, or
+   - run the [Mailpit](https://github.com/axllent/mailpit) binary directly
+     (`mailpit` — it listens on SMTP `127.0.0.1:1025` with no configuration).
+2. The application defaults to `127.0.0.1:1025` in development
+   (`SMTP_*` variables override this; see `.env.example`).
+3. Trigger any notification (e.g. create an expert request).
+4. Open the captured inbox: **http://localhost:8025**
+
+Messages are **captured, never delivered**. In staging/production, set
+`SMTP_HOST` / `SMTP_PORT` / `SMTP_FROM` (+ `SMTP_USER` / `SMTP_PASSWORD` when
+your relay needs them); production startup fails loudly if these are missing.
+
 ### 5. Explore the Application
 
 Once running, you can navigate to:

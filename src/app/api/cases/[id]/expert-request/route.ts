@@ -6,6 +6,31 @@ import { CaseStateMachine } from "@/core/state-machine/case-state-machine";
 import { ExpertRequest, TelecomDomain, PriorityLevel } from "@/core/domain/types";
 import { AuditService } from "@/core/audit/audit-logger";
 import { DataMaskingService } from "@/core/security/data-masking";
+import { notify } from "@/core/notifications/notifier";
+
+/**
+ * Best-effort fan-out: the specialists who may actually answer this domain
+ * (hold `expert_requests:respond` AND pass the domain-expertise check) are
+ * notified that a review is waiting. Failures are logged by notify() and never
+ * block the transaction that actually created the request.
+ */
+async function notifyDomainExperts(
+  domain: TelecomDomain,
+  event: Parameters<typeof notify>[1]
+): Promise<void> {
+  try {
+    const users = await DatabaseRepository.getUsers();
+    const recipients = users.filter(
+      (u) =>
+        u.isActive !== false &&
+        RbacGuard.hasPermission(u.role, "expert_requests:respond") &&
+        RbacGuard.canAccessDomainExpertise(u.role, domain)
+    );
+    await Promise.all(recipients.map((r) => notify(r, event)));
+  } catch (err) {
+    console.warn("[TelcoQualify] expert notification fan-out failed:", err);
+  }
+}
 
 export async function POST(
   request: NextRequest,
@@ -127,6 +152,19 @@ export async function POST(
     resource: "ExpertRequest",
     resourceId: newRequest.id,
     newState: { domain, questionTitle: title, priority: newRequest.priority }
+  });
+
+  // Fire-and-inform: the request exists regardless of mail delivery.
+  await notifyDomainExperts(domain as TelecomDomain, {
+    type: "EXPERT_REQUEST_CREATED",
+    caseId: currentCase.id,
+    caseNumber: currentCase.caseNumber,
+    customerName: currentCase.customer?.companyName || "Client Entreprise",
+    domain: domain as TelecomDomain,
+    questionTitle: title,
+    priority: newRequest.priority,
+    requestedByUserName: user.name,
+    requestedDeadline: deadline
   });
 
   const masked = DataMaskingService.maskCase(updatedCase, user.role);
@@ -298,6 +336,30 @@ export async function PUT(
     previousState: { status: req.status },
     newState: { status: updatedReq.status, expert: user.name }
   });
+
+  // Tell the requesting commercial that an answer is waiting. Only the
+  // client-safe recommendation travels — internalNotes stay SECURITY_SENSITIVE
+  // and are stripped by DataMaskingService before anything reaches the UI.
+  if (updatedReq.status === "COMPLETED" || updatedReq.status === "REJECTED") {
+    try {
+      const requester = await DatabaseRepository.getUserById(updatedReq.requestedByUserId);
+      if (requester && requester.isActive !== false) {
+        await notify(requester, {
+          type: "EXPERT_RESPONSE_RECEIVED",
+          caseId: currentCase.id,
+          caseNumber: currentCase.caseNumber,
+          customerName: currentCase.customer?.companyName || "Client Entreprise",
+          domain: updatedReq.domain,
+          questionTitle: updatedReq.questionTitle,
+          expertUserName: user.name,
+          clientSafeRecommendation:
+            updatedReq.response?.clientSafeRecommendation ?? updatedReq.status
+        });
+      }
+    } catch (err) {
+      console.warn("[TelcoQualify] requester notification failed:", err);
+    }
+  }
 
   const masked = DataMaskingService.maskCase(updatedCase, user.role);
   return NextResponse.json({ data: updatedReq, updatedCase: masked });
