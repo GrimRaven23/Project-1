@@ -4,8 +4,8 @@
   "description": "Enterprise Telecom/ISP Commercial Solution-Qualification & Presales Platform",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/dev-guard.mjs predev && next dev",
+    "build": "node scripts/dev-guard.mjs prebuild && next build",
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",

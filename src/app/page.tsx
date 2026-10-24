@@ -17,15 +17,23 @@ import {
   TrendingUp,
   PlusCircle,
   Building2,
-  AlertTriangle
+  AlertTriangle,
+  Lock
 } from "lucide-react";
 
 export default function DashboardPage() {
   const { t, language } = useI18n();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, hasPermission } = useAuth();
   const [cases, setCases] = useState<SolutionCase[]>([]);
   const [expertRequests, setExpertRequests] = useState<ExpertRequest[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // F-UX-01: /api/experts is RBAC-protected (`expert_requests:view_queue`).
+  // The dashboard used to request it unconditionally, so every commercial
+  // session logged a guaranteed 403 on each dashboard load. Derived as a
+  // primitive so it can be a stable effect dependency (hasPermission itself
+  // is a fresh closure each render — never put it in a dep array).
+  const canViewQueue = hasPermission("expert_requests:view_queue");
 
   useEffect(() => {
     // Wait until the session is resolved so we don't fire an unauthenticated
@@ -36,9 +44,12 @@ export default function DashboardPage() {
     async function loadData() {
       try {
         // Same-origin fetches send the HttpOnly session cookie automatically.
+        // The specialist queue is only requested when this role may see it.
         const [casesRes, expertsRes] = await Promise.all([
           fetch("/api/cases", { credentials: "same-origin" }),
-          fetch("/api/experts", { credentials: "same-origin" })
+          canViewQueue
+            ? fetch("/api/experts", { credentials: "same-origin" })
+            : Promise.resolve(null)
         ]);
 
         if (cancelled) return;
@@ -46,7 +57,7 @@ export default function DashboardPage() {
           const casesData = await casesRes.json();
           setCases(casesData.data || []);
         }
-        if (expertsRes.ok) {
+        if (expertsRes?.ok) {
           const expertsData = await expertsRes.json();
           setExpertRequests(expertsData.data || []);
         }
@@ -60,7 +71,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, canViewQueue]);
 
   const awaitingExpertCount = cases.filter((c) => c.lifecycleState === "EXPERT_REVIEW_REQUIRED" || c.lifecycleState === "EXPERT_REVIEW_IN_PROGRESS").length;
   const qualifiedCount = cases.filter((c) => c.lifecycleState === "QUALIFICATION_COMPLETE" || c.lifecycleState === "SOLUTION_READY" || c.lifecycleState === "OFFER_PREPARATION" || c.lifecycleState === "APPROVED").length;
@@ -201,34 +212,56 @@ export default function DashboardPage() {
               <Headphones className="w-4 h-4 text-amber-500" />
               {t.dashboard.expertTriageSummary}
             </h3>
-            <Link href="/experts" className="text-xs font-semibold text-blue-600 hover:text-blue-700">
-              Triage Queue
-            </Link>
+            {canViewQueue && (
+              <Link href="/experts" className="text-xs font-semibold text-blue-600 hover:text-blue-700">
+                Triage Queue
+              </Link>
+            )}
           </div>
 
-          <div className="space-y-3">
-            {expertRequests.map((req) => (
-              <div key={req.id} className="p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/30 dark:bg-amber-950/20 space-y-2">
-                <div className="flex items-center justify-between">
-                  <Badge domain={req.domain}>{req.domain}</Badge>
-                  <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-                    {req.status}
-                  </span>
+          {!canViewQueue ? (
+            /* Permission-aware state: the shared triage queue is RBAC-protected.
+               Commercial roles raise escalations from the case workspace; they
+               don't get this list. Say so instead of showing a silent void. */
+            <div className="py-8 text-center space-y-1.5">
+              <Lock className="w-4 h-4 mx-auto text-slate-300" aria-hidden="true" />
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Shared triage queue restricted to domain specialists.
+                <br />
+                Escalations you raise appear in the case&apos;s Specialists tab.
+              </p>
+            </div>
+          ) : loading ? (
+            <div className="py-8 text-center text-xs text-slate-400">Loading escalations...</div>
+          ) : expertRequests.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              No specialist escalations in the queue.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {expertRequests.map((req) => (
+                <div key={req.id} className="p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/30 dark:bg-amber-950/20 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Badge domain={req.domain}>{req.domain}</Badge>
+                    <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                      {req.status}
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                    {req.questionTitle}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Customer: {req.customerName}
+                  </p>
+                  <Link href={`/cases/${req.caseId}`}>
+                    <Button size="sm" variant="outline" className="w-full mt-1 border-amber-300 hover:bg-amber-100/50">
+                      Open Case Review
+                    </Button>
+                  </Link>
                 </div>
-                <p className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug">
-                  {req.questionTitle}
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  Customer: {req.customerName}
-                </p>
-                <Link href={`/cases/${req.caseId}`}>
-                  <Button size="sm" variant="outline" className="w-full mt-1 border-amber-300 hover:bg-amber-100/50">
-                    Open Case Review
-                  </Button>
-                </Link>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

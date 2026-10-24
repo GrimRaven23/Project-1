@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useI18n } from "@/lib/i18n/context";
 import { LanguageSwitcher } from "./language-switcher";
 import { RoleSwitcher } from "./role-switcher";
-import { Activity, Bell, Radio, Search, LogOut } from "lucide-react";
+import { Activity, Radio, Search, LogOut } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useRouter } from "next/navigation";
 
@@ -54,14 +54,12 @@ export const Navbar: React.FC = () => {
         <RoleSwitcher />
 
         <div className="flex items-center gap-1.5 border-l border-slate-200 dark:border-slate-800 pl-3">
-          <button
-            title="Notifications"
-            className="relative p-2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          >
-            <Bell className="w-4 h-4" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-blue-600 rounded-full animate-ping" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-blue-600 rounded-full" />
-          </button>
+          {/* F-UX-03: a decorative "Notifications" bell with a permanently
+              pinging unread dot used to sit here. There is no notifications
+              feed in this system — email (Mailpit in dev, SMTP in prod) is
+              the notification channel — so the control was pure fake UI that
+              implied live data. Removed rather than faked; a real bell can
+              return when a notifications endpoint exists. */}
           <button
             onClick={handleLogout}
             title={currentUser ? `Log out (${currentUser.name})` : "Sign In / Log Out"}
