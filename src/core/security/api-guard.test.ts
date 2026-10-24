@@ -74,6 +74,45 @@ describe("ApiGuard customer scoping (IDOR)", () => {
     );
     expect(await ApiGuard.canAccessCustomer(networkExpert, expertNotManager)).toBe(false);
   });
+
+  it("grants a specialist access to an UNASSIGNED request in their qualified domain", () => {
+    // Regression: /api/experts shows specialists every OPEN request in a
+    // domain they are qualified in, before any assignment. Case access used to
+    // require an existing assignment, so the queue offered requests the
+    // specialist could never open or answer (dead-end triage).
+    const seedCase = SEED_CASES[0];
+    const unassignedNetwork = {
+      ...seedCase,
+      expertRequests: [
+        {
+          id: "EXP-REQ-UNASSIGNED-TEST",
+          domain: "NETWORK_SDWAN",
+          status: "OPEN",
+          assignedExpertUserId: undefined,
+        },
+      ],
+    } as unknown as SolutionCase;
+
+    // A qualified NETWORK specialist can act on it…
+    expect(ApiGuard.canAccessCase(networkExpert, unassignedNetwork)).toBe(true);
+
+    // …but a specialist qualified for a different domain cannot.
+    const unassignedFirewall = {
+      ...seedCase,
+      expertRequests: [
+        {
+          id: "EXP-REQ-UNASSIGNED-FW",
+          domain: "CYBERSECURITY_FIREWALL",
+          status: "OPEN",
+          assignedExpertUserId: undefined,
+        },
+      ],
+    } as unknown as SolutionCase;
+    expect(ApiGuard.canAccessCase(networkExpert, unassignedFirewall)).toBe(false);
+
+    // And a commercial agent still gains nothing from an unassigned request.
+    expect(ApiGuard.canAccessCase(agentA, unassignedNetwork)).toBe(false);
+  });
 });
 
 describe("ApiGuard case scoping (IDOR)", () => {

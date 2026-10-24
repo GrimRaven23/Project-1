@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { User, UserRole } from "../domain/types";
+import { User, UserRole, TelecomDomain } from "../domain/types";
 import { JwtService } from "./jwt";
 import { DatabaseRepository } from "../storage/database";
 import { RbacGuard, Permission } from "./rbac";
@@ -141,7 +141,11 @@ export class ApiGuard {
     user: User,
     solutionCase: {
       assignedCommercialId?: string;
-      expertRequests?: Array<{ assignedExpertUserId?: string }>;
+      expertRequests?: Array<{
+        assignedExpertUserId?: string;
+        domain?: string;
+        status?: string;
+      }>;
     } | null | undefined
   ): boolean {
     if (!solutionCase) return false;
@@ -153,6 +157,25 @@ export class ApiGuard {
     // would gain full read access to another team's case.
     if (RbacGuard.hasPermission(user.role, "expert_requests:respond")) {
       if (solutionCase.expertRequests?.some((er) => er.assignedExpertUserId === user.id)) {
+        return true;
+      }
+      // A specialist must also be able to ACT on the requests the queue shows
+      // them: /api/experts exposes every OPEN request in a domain they are
+      // qualified in, even before anyone is assigned. Access here is granted on
+      // the same predicate, so queue visibility and case accessibility cannot
+      // diverge — otherwise a fresh escalation is a dead end (the specialist
+      // sees it but every read/respond 404s). The domain check keeps a
+      // telephony specialist out of a firewall case, and the whole check is
+      // still gated on the specialist permission above, so commercial agents
+      // gain nothing.
+      if (
+        solutionCase.expertRequests?.some(
+          (er) =>
+            !er.assignedExpertUserId &&
+            er.domain != null &&
+            RbacGuard.canAccessDomainExpertise(user.role, er.domain as TelecomDomain)
+        )
+      ) {
         return true;
       }
     }

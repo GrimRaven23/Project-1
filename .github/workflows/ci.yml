@@ -48,6 +48,61 @@ jobs:
       - name: Production Bundle Verification
         run: npm run build
 
+  # Added 2026-10-24: the four required end-to-end journeys (login, create
+  # customer, solution case, expert flow) plus the local-email journey run
+  # against a real browser. Fail-closed: any journey failure fails the gate.
+  e2e:
+    name: E2E Journeys (Playwright)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      # Local SMTP catcher so the email journey delivers to a real mailbox
+      # instead of skipping (README §4b documents the same URL locally).
+      mailpit:
+        image: axllent/mailpit:v1.20
+        ports:
+          - "1025:1025"
+          - "8025:8025"
+        options: >-
+          --health-cmd "wget -q -O - http://localhost:8025/api/v1/info || exit 1"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Install Playwright Browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E Journeys
+        # CI=true makes playwright.config.ts start its own dev server and
+        # point it at the Mailpit service via default dev mail config.
+        run: npx playwright test
+        env:
+          CI: 'true'
+          MAILPIT_URL: http://localhost:8025
+
+      - name: Upload Playwright Report on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
   # Added 2026-10-23: the Dockerfile had NEVER been exercised by CI, so a
   # builder-stage `ENV NODE_ENV=development` slipped through and only surfaced
   # when the first release tag tried to build the image (it broke prerendering

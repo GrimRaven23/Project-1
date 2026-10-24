@@ -49,3 +49,9 @@ Thumbs.db
 
 # Embedded PGlite database files (local development persistence)
 .data/
+
+# Playwright E2E artifacts (traces, screenshots, HTML report)
+test-results/
+playwright-report/
+blob-report/
+.playwright/
