@@ -12,8 +12,7 @@ export async function GET(_request: NextRequest) {
   const blocked = devOnlyGuard();
   if (blocked) return blocked;
 
-  const personas = DatabaseRepository.getUsers()
-    .filter((u) => u.isActive !== false)
+  const personas = (await DatabaseRepository.getUsers()).filter((u) => u.isActive !== false)
     .map((u) => ({
       id: u.id,
       name: u.name,

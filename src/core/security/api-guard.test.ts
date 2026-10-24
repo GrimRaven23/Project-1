@@ -31,25 +31,25 @@ const ownedByA = { id: "CUST-A", accountManagerId: "USR-AGENT-A" };
 const ownedByB = { id: "CUST-B", accountManagerId: "USR-AGENT-B" };
 
 describe("ApiGuard customer scoping (IDOR)", () => {
-  it("lets an agent read their own account", () => {
-    expect(ApiGuard.canAccessCustomer(agentA, ownedByA)).toBe(true);
+  it("lets an agent read their own account", async () => {
+    expect(await ApiGuard.canAccessCustomer(agentA, ownedByA)).toBe(true);
   });
 
-  it("blocks an agent from reading another agent's account", () => {
-    expect(ApiGuard.canAccessCustomer(agentA, ownedByB)).toBe(false);
+  it("blocks an agent from reading another agent's account", async () => {
+    expect(await ApiGuard.canAccessCustomer(agentA, ownedByB)).toBe(false);
   });
 
-  it("grants portfolio-wide roles access to any account", () => {
-    expect(ApiGuard.canAccessCustomer(manager, ownedByB)).toBe(true);
-    expect(ApiGuard.canAccessCustomer(auditor, ownedByB)).toBe(true);
+  it("grants portfolio-wide roles access to any account", async () => {
+    expect(await ApiGuard.canAccessCustomer(manager, ownedByB)).toBe(true);
+    expect(await ApiGuard.canAccessCustomer(auditor, ownedByB)).toBe(true);
   });
 
-  it("denies access when the customer record is missing", () => {
-    expect(ApiGuard.canAccessCustomer(agentA, null)).toBe(false);
-    expect(ApiGuard.canAccessCustomer(agentA, undefined)).toBe(false);
+  it("denies access when the customer record is missing", async () => {
+    expect(await ApiGuard.canAccessCustomer(agentA, null)).toBe(false);
+    expect(await ApiGuard.canAccessCustomer(agentA, undefined)).toBe(false);
   });
 
-  it("grants a domain expert access to a customer behind their assigned case", () => {
+  it("grants a domain expert access to a customer behind their assigned case", async () => {
     const seedCase = SEED_CASES[0];
     const seedCustomer = SEED_CUSTOMERS.find((c) => c.id === seedCase.customerId);
     expect(seedCustomer).toBeDefined();
@@ -68,11 +68,11 @@ describe("ApiGuard customer scoping (IDOR)", () => {
     expect(ApiGuard.canAccessCase(networkExpert, withExpert)).toBe(true);
 
     // And the customer-scoping helper follows the same case-based grant.
-    expect(ApiGuard.canAccessCustomer(networkExpert, seedCustomer!)).toBe(
+    expect(await ApiGuard.canAccessCustomer(networkExpert, seedCustomer!)).toBe(
       seedCustomer!.accountManagerId === networkExpert.id ||
         RbacGuard.hasPermission(networkExpert.role, "customers:view_all")
     );
-    expect(ApiGuard.canAccessCustomer(networkExpert, expertNotManager)).toBe(false);
+    expect(await ApiGuard.canAccessCustomer(networkExpert, expertNotManager)).toBe(false);
   });
 });
 

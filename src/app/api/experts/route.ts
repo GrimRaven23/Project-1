@@ -13,7 +13,7 @@ import { RbacGuard } from "@/core/security/rbac";
  * masked per-role so confidential notes never reach non-specialist callers.
  */
 export async function GET(request: NextRequest) {
-  const guard = ApiGuard.verifyAccess(request, "expert_requests:view_queue");
+  const guard = await ApiGuard.verifyAccess(request, "expert_requests:view_queue");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const domain = searchParams.get("domain") || undefined;
   const status = searchParams.get("status") || undefined;
 
-  let requests = DatabaseRepository.getAllExpertRequests({ domain, status });
+  let requests = await DatabaseRepository.getAllExpertRequests({ domain, status });
 
   // Queue visibility is scoped: specialists see the queue for domains they are
   // qualified in; managers/admins/auditors see the whole queue.

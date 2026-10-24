@@ -3,7 +3,7 @@ import { AuditService } from "@/core/audit/audit-logger";
 import { ApiGuard } from "@/core/security/api-guard";
 
 export async function GET(request: NextRequest) {
-  const guard = ApiGuard.verifyAccess(request, "audit:view");
+  const guard = await ApiGuard.verifyAccess(request, "audit:view");
   if (guard instanceof NextResponse) return guard;
 
   const { searchParams } = new URL(request.url);
@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const rawLimit = parseInt(searchParams.get("limit") || "100", 10);
   const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 500) : 100;
 
-  let logs = AuditService.getLogs({ caseId, resource, actorId, limit });
+  let logs = await AuditService.getLogs({ caseId, resource, actorId, limit });
 
   // Free-text filter over action / actor / case number / resource id.
   if (search) {

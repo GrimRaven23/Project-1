@@ -9,13 +9,13 @@ import { z } from "zod";
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const guard = ApiGuard.verifyAccess(request, "customers:view");
+  const guard = await ApiGuard.verifyAccess(request, "customers:view");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
-  const customer = DatabaseRepository.getCustomerById(id);
+  const customer = await DatabaseRepository.getCustomerById(id);
   if (!customer) return ApiGuard.notFound("Customer");
-  if (!ApiGuard.canAccessCustomer(user, customer)) {
+  if (!(await ApiGuard.canAccessCustomer(user, customer))) {
     // 404 rather than 403: do not confirm the record exists to an out-of-scope caller.
     return ApiGuard.notFound("Customer");
   }
@@ -23,8 +23,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   return NextResponse.json({
     data: {
       ...customer,
-      contacts: DatabaseRepository.getContactsByCustomerId(customer.id),
-      sites: DatabaseRepository.getSitesByCustomerId(customer.id)
+      contacts: await DatabaseRepository.getContactsByCustomerId(customer.id),
+      sites: await DatabaseRepository.getSitesByCustomerId(customer.id)
     }
   });
 }
@@ -36,13 +36,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
  */
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const guard = ApiGuard.verifyAccess(request, "customers:update");
+  const guard = await ApiGuard.verifyAccess(request, "customers:update");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
-  const customer = DatabaseRepository.getCustomerById(id);
+  const customer = await DatabaseRepository.getCustomerById(id);
   if (!customer) return ApiGuard.notFound("Customer");
-  if (!ApiGuard.canAccessCustomer(user, customer)) return ApiGuard.notFound("Customer");
+  if (!(await ApiGuard.canAccessCustomer(user, customer))) return ApiGuard.notFound("Customer");
 
   let body: unknown;
   try {
@@ -58,13 +58,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     );
   }
 
-  const updated = DatabaseRepository.saveCustomer({
+  const updated = await DatabaseRepository.saveCustomer({
     ...customer,
     ...parsed.data,
     updatedAt: new Date().toISOString()
   });
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     actorId: user.id,
     actorName: user.name,
     actorRole: user.role,

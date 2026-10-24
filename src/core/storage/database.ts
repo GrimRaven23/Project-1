@@ -1,238 +1,456 @@
 /**
- * Central Database Repository & Store
- * Implements atomic transactional operations, optimistic concurrency checks,
- * and dual-store support (local fast memory/file state + PostgreSQL compatibility).
+ * Central Data Repository — SQL-backed (PostgreSQL or embedded PGlite).
+ *
+ * Every method is async and goes through src/core/storage/connection.ts.
+ * Relational columns carry identity, constraints and versioning; embedded
+ * telecom sub-structures (questionnaire, assets, expert requests, BOM, offers,
+ * documents) are stored as JSONB snapshots preserving the domain model.
+ *
+ * Replaces the former in-memory Map store, which lost all data on restart.
  */
 
-import { Customer, SolutionCase, ExpertRequest, AuditLogEntry, User, Site, Contact } from "../domain/types";
+import {
+  Customer,
+  SolutionCase,
+  User,
+  Site,
+  Contact,
+  DynamicQuestionnaireAnswer,
+  ExistingAsset,
+  ExpertRequest,
+  BomItem,
+  OfferDraft,
+  CaseDocument,
+  QualificationResult,
+  TelecomDomain,
+} from "../domain/types";
 import { SEED_CUSTOMERS, SEED_CASES, SEED_USERS } from "./seed-data";
 import { AuditService } from "../audit/audit-logger";
+import { query, withTransaction } from "./connection";
 
 /**
- * Whether demo fixtures may be loaded into the in-memory store.
- *
- * SECURITY: production must start with a clean, empty store. Seeding real-looking
- * demo accounts/customers into a production process would create unexplained data
- * with known credentials. The guard keys off NODE_ENV, not a casually-set env var —
- * `NODE_ENV` is derived from how the process is started and is not a deployment
- * secret an operator flips on a whim. Set `TELCO_ALLOW_SEEDING=true` *and*
- * NODE_ENV=production only if you deliberately want demo data in a prod-like build.
+ * Whether demo fixtures may be loaded into an empty store.
+ * SECURITY: production must start with a clean, empty store (see seed-data.ts).
  */
 const SEEDING_ENABLED =
   process.env.NODE_ENV !== "production" || process.env.TELCO_ALLOW_SEEDING === "true";
 
-export class DatabaseRepository {
-  private static customers: Map<string, Customer> = new Map();
-  private static cases: Map<string, SolutionCase> = new Map();
-  private static users: Map<string, User> = new Map();
-  private static sites: Map<string, Site> = new Map();
-  private static contacts: Map<string, Contact> = new Map();
-  private static initialized: boolean = false;
+let seedChecked = false;
 
-  private static ensureInitialized() {
-    if (this.initialized) return;
+/** Seeds the store on first use when it is empty and seeding is enabled. */
+async function ensureSeeded(): Promise<void> {
+  if (seedChecked) return;
+  seedChecked = true;
 
-    if (SEEDING_ENABLED) {
-      for (const u of SEED_USERS) {
-        this.users.set(u.id, u);
-      }
-      for (const c of SEED_CUSTOMERS) {
-        this.customers.set(c.id, c);
-      }
-      for (const sc of SEED_CASES) {
-        this.cases.set(sc.id, sc);
-      }
-    } else if (process.env.NODE_ENV === "production") {
-      // Loud, single-line signal for operators inspecting production logs.
+  if (!SEEDING_ENABLED) {
+    if (process.env.NODE_ENV === "production") {
       console.warn(
         "[TelcoQualify] Starting with an EMPTY user/customer store (demo seeding disabled in production). " +
           "Provision real users before serving traffic."
       );
     }
-
-    this.initialized = true;
+    return;
   }
 
-  // Users
-  static getUsers(): User[] {
-    this.ensureInitialized();
-    return Array.from(this.users.values());
+  const existing = await query("SELECT COUNT(*)::int AS n FROM users");
+  if (existing.rows[0].n > 0) return;
+
+  console.log("[TelcoQualify] Empty store detected — seeding development fixtures.");
+  for (const u of SEED_USERS) {
+    await query(
+      `INSERT INTO users (id, email, name, role, department, avatar_url, password_hash, is_active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8,TRUE))
+       ON CONFLICT (id) DO NOTHING`,
+      [u.id, u.email.toLowerCase(), u.name, u.role, u.department, u.avatarUrl ?? null, u.passwordHash ?? null, u.isActive ?? true]
+    );
+  }
+  for (const c of SEED_CUSTOMERS) {
+    await query(
+      `INSERT INTO customers (id, company_name, siren_or_vat, industry_segment, account_manager_id,
+                              account_manager_name, primary_contact, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
+       ON CONFLICT (id) DO NOTHING`,
+      [c.id, c.companyName, c.sirenOrVat, c.industrySegment, c.accountManagerId, c.accountManagerName, JSON.stringify(c.primaryContact), c.createdAt, c.updatedAt]
+    );
+  }
+  for (const sc of SEED_CASES) {
+    await query(
+      `INSERT INTO cases (id, case_number, customer_id, title, assigned_commercial_id, assigned_commercial_name,
+                          participating_expert_domains, lifecycle_state, priority, classification, version,
+                          completeness_percentage, sites, existing_assets, questionnaire, qualification_result,
+                          expert_requests, bom_items, offers, documents, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17::jsonb,$18::jsonb,$19::jsonb,$20::jsonb,$21,$22)
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        sc.id, sc.caseNumber, sc.customerId, sc.title, sc.assignedCommercialId, sc.assignedCommercialName,
+        JSON.stringify(sc.participatingExpertDomains), sc.lifecycleState, sc.priority, sc.classification, sc.version ?? 0,
+        sc.completenessPercentage, JSON.stringify(sc.sites ?? []), JSON.stringify(sc.existingAssets ?? []),
+        sc.questionnaire ? JSON.stringify(sc.questionnaire) : null, sc.qualificationResult ? JSON.stringify(sc.qualificationResult) : null,
+        JSON.stringify(sc.expertRequests ?? []), JSON.stringify(sc.bomItems ?? []), JSON.stringify(sc.offers ?? []),
+        JSON.stringify(sc.documents ?? []), sc.createdAt, sc.updatedAt,
+      ]
+    );
+  }
+}
+
+function rowToUser(r: Record<string, any>): User {
+  return {
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    role: r.role,
+    department: r.department,
+    avatarUrl: r.avatar_url ?? undefined,
+    passwordHash: r.password_hash ?? undefined,
+    isActive: r.is_active,
+  };
+}
+
+function rowToCustomer(r: Record<string, any>): Customer {
+  return {
+    id: r.id,
+    companyName: r.company_name,
+    sirenOrVat: r.siren_or_vat,
+    industrySegment: r.industry_segment,
+    accountManagerId: r.account_manager_id,
+    accountManagerName: r.account_manager_name,
+    primaryContact: r.primary_contact,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function rowToCase(r: Record<string, any>): SolutionCase {
+  return {
+    id: r.id,
+    caseNumber: r.case_number,
+    customerId: r.customer_id,
+    customer: r.customer_json ? rowToCustomer(r.customer_json) : undefined,
+    title: r.title,
+    assignedCommercialId: r.assigned_commercial_id,
+    assignedCommercialName: r.assigned_commercial_name,
+    participatingExpertDomains: r.participating_expert_domains ?? [],
+    lifecycleState: r.lifecycle_state,
+    priority: r.priority,
+    classification: r.classification,
+    version: r.version,
+    completenessPercentage: r.completeness_percentage,
+    sites: r.sites ?? [],
+    existingAssets: r.existing_assets ?? [],
+    questionnaire: r.questionnaire as DynamicQuestionnaireAnswer,
+    qualificationResult: (r.qualification_result ?? undefined) as QualificationResult | undefined,
+    expertRequests: r.expert_requests ?? [],
+    bomItems: r.bom_items ?? [],
+    offers: r.offers ?? [],
+    documents: r.documents ?? [],
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function rowToSite(r: Record<string, any>): Site {
+  return {
+    id: r.id,
+    customerId: r.customer_id,
+    siteName: r.site_name,
+    address: r.address,
+    postalCode: r.postal_code,
+    city: r.city,
+    country: r.country,
+    buildingType: r.building_type,
+    floorsCount: r.floors_count,
+    areaSquareMeters: r.area_square_meters,
+    totalStaffCount: r.total_staff_count,
+    areas: r.areas,
+  };
+}
+
+function rowToContact(r: Record<string, any>): Contact {
+  return {
+    id: r.id,
+    customerId: r.customer_id,
+    name: r.name,
+    email: r.email,
+    phone: r.phone,
+    position: r.position,
+    isPrimary: r.is_primary,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+const CASE_COLUMNS = `
+  c.id, c.case_number, c.customer_id, c.title, c.assigned_commercial_id, c.assigned_commercial_name,
+  c.participating_expert_domains, c.lifecycle_state, c.priority, c.classification, c.version,
+  c.completeness_percentage, c.sites, c.existing_assets, c.questionnaire, c.qualification_result,
+  c.expert_requests, c.bom_items, c.offers, c.documents, c.created_at, c.updated_at,
+  to_json(cu.*) AS customer_json
+`;
+
+export class DatabaseRepository {
+  // ---------------------------------------------------------------- users
+  static async getUsers(): Promise<User[]> {
+    await ensureSeeded();
+    const { rows } = await query("SELECT * FROM users ORDER BY name");
+    return rows.map(rowToUser);
   }
 
-  static getUserById(id: string): User | undefined {
-    this.ensureInitialized();
-    return this.users.get(id);
+  static async getUserById(id: string): Promise<User | undefined> {
+    await ensureSeeded();
+    const { rows } = await query("SELECT * FROM users WHERE id = $1", [id]);
+    return rows[0] ? rowToUser(rows[0]) : undefined;
   }
 
-  // Customers
-  static getCustomers(search?: string): Customer[] {
-    this.ensureInitialized();
-    let list = Array.from(this.customers.values());
-    if (search) {
-      const q = search.toLowerCase();
-      list = list.filter(
-        (c) =>
-          c.companyName.toLowerCase().includes(q) ||
-          c.sirenOrVat.toLowerCase().includes(q) ||
-          c.primaryContact.name.toLowerCase().includes(q)
-      );
-    }
-    return list;
+  /** Exact-match login lookup on the normalized (lowercased) email. */
+  static async getUserByEmail(email: string): Promise<User | undefined> {
+    await ensureSeeded();
+    const { rows } = await query("SELECT * FROM users WHERE email = $1", [email.trim().toLowerCase()]);
+    return rows[0] ? rowToUser(rows[0]) : undefined;
   }
 
-  static getCustomerById(id: string): Customer | undefined {
-    this.ensureInitialized();
-    return this.customers.get(id);
-  }
-
-  static saveCustomer(customer: Customer): Customer {
-    this.ensureInitialized();
-    this.customers.set(customer.id, customer);
-    return customer;
-  }
-
-  // Users (write path — used by admin provisioning, not by seeding)
-  static saveUser(user: User): User {
-    this.ensureInitialized();
-    this.users.set(user.id, user);
+  static async saveUser(user: User): Promise<User> {
+    await ensureSeeded();
+    await query(
+      `INSERT INTO users (id, email, name, role, department, avatar_url, password_hash, is_active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8,TRUE))
+       ON CONFLICT (id) DO UPDATE SET
+         email = EXCLUDED.email, name = EXCLUDED.name, role = EXCLUDED.role,
+         department = EXCLUDED.department, avatar_url = EXCLUDED.avatar_url,
+         password_hash = EXCLUDED.password_hash, is_active = EXCLUDED.is_active`,
+      [user.id, user.email.toLowerCase(), user.name, user.role, user.department, user.avatarUrl ?? null, user.passwordHash ?? null, user.isActive ?? true]
+    );
     return user;
   }
 
-  // Contacts (customer-level address book)
-  static getContactsByCustomerId(customerId: string): Contact[] {
-    this.ensureInitialized();
-    return Array.from(this.contacts.values())
-      .filter((c) => c.customerId === customerId)
-      .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.name.localeCompare(b.name));
+  // ----------------------------------------------------------- customers
+  static async getCustomers(search?: string): Promise<Customer[]> {
+    await ensureSeeded();
+    if (search) {
+      const q = `%${search.toLowerCase()}%`;
+      const { rows } = await query(
+        `SELECT * FROM customers
+         WHERE LOWER(company_name) LIKE $1 OR LOWER(siren_or_vat) LIKE $1 OR LOWER(primary_contact->>'name') LIKE $1
+         ORDER BY company_name`,
+        [q]
+      );
+      return rows.map(rowToCustomer);
+    }
+    const { rows } = await query("SELECT * FROM customers ORDER BY company_name");
+    return rows.map(rowToCustomer);
   }
 
-  static getContactById(id: string): Contact | undefined {
-    this.ensureInitialized();
-    return this.contacts.get(id);
+  static async getCustomerById(id: string): Promise<Customer | undefined> {
+    await ensureSeeded();
+    const { rows } = await query("SELECT * FROM customers WHERE id = $1", [id]);
+    return rows[0] ? rowToCustomer(rows[0]) : undefined;
   }
 
-  static saveContact(contact: Contact): Contact {
-    this.ensureInitialized();
-    this.contacts.set(contact.id, contact);
+  static async saveCustomer(customer: Customer): Promise<Customer> {
+    await ensureSeeded();
+    await query(
+      `INSERT INTO customers (id, company_name, siren_or_vat, industry_segment, account_manager_id,
+                              account_manager_name, primary_contact, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
+       ON CONFLICT (id) DO UPDATE SET
+         company_name = EXCLUDED.company_name, siren_or_vat = EXCLUDED.siren_or_vat,
+         industry_segment = EXCLUDED.industry_segment, account_manager_id = EXCLUDED.account_manager_id,
+         account_manager_name = EXCLUDED.account_manager_name, primary_contact = EXCLUDED.primary_contact,
+         updated_at = EXCLUDED.updated_at`,
+      [customer.id, customer.companyName, customer.sirenOrVat, customer.industrySegment, customer.accountManagerId, customer.accountManagerName, JSON.stringify(customer.primaryContact), customer.createdAt, customer.updatedAt]
+    );
+    return customer;
+  }
+
+  // ----------------------------------------------------------- contacts
+  static async getContactsByCustomerId(customerId: string): Promise<Contact[]> {
+    await ensureSeeded();
+    const { rows } = await query(
+      "SELECT * FROM contacts WHERE customer_id = $1 ORDER BY is_primary DESC, name",
+      [customerId]
+    );
+    return rows.map(rowToContact);
+  }
+
+  static async getContactById(id: string): Promise<Contact | undefined> {
+    await ensureSeeded();
+    const { rows } = await query("SELECT * FROM contacts WHERE id = $1", [id]);
+    return rows[0] ? rowToContact(rows[0]) : undefined;
+  }
+
+  static async saveContact(contact: Contact): Promise<Contact> {
+    await ensureSeeded();
+    await query(
+      `INSERT INTO contacts (id, customer_id, name, email, phone, position, is_primary, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       ON CONFLICT (id) DO UPDATE SET
+         name = EXCLUDED.name, email = EXCLUDED.email, phone = EXCLUDED.phone,
+         position = EXCLUDED.position, is_primary = EXCLUDED.is_primary, updated_at = EXCLUDED.updated_at`,
+      [contact.id, contact.customerId, contact.name, contact.email, contact.phone, contact.position, contact.isPrimary, contact.createdAt, contact.updatedAt]
+    );
     return contact;
   }
 
-  static deleteContact(id: string): boolean {
-    this.ensureInitialized();
-    return this.contacts.delete(id);
+  static async deleteContact(id: string): Promise<boolean> {
+    await ensureSeeded();
+    const { rows } = await query("DELETE FROM contacts WHERE id = $1 RETURNING id", [id]);
+    return rows.length > 0;
   }
 
-  // Sites (customer-level premises)
-  static getSitesByCustomerId(customerId: string): Site[] {
-    this.ensureInitialized();
-    return Array.from(this.sites.values()).filter((s) => s.customerId === customerId);
+  // -------------------------------------------------------------- sites
+  static async getSitesByCustomerId(customerId: string): Promise<Site[]> {
+    await ensureSeeded();
+    const { rows } = await query("SELECT * FROM sites WHERE customer_id = $1 ORDER BY site_name", [customerId]);
+    return rows.map(rowToSite);
   }
 
-  static getSiteById(id: string): Site | undefined {
-    this.ensureInitialized();
-    return this.sites.get(id);
+  static async getSiteById(id: string): Promise<Site | undefined> {
+    await ensureSeeded();
+    const { rows } = await query("SELECT * FROM sites WHERE id = $1", [id]);
+    return rows[0] ? rowToSite(rows[0]) : undefined;
   }
 
-  static saveSite(site: Site): Site {
-    this.ensureInitialized();
-    this.sites.set(site.id, site);
+  static async saveSite(site: Site): Promise<Site> {
+    await ensureSeeded();
+    await query(
+      `INSERT INTO sites (id, customer_id, site_name, address, postal_code, city, country, building_type,
+                          floors_count, area_square_meters, total_staff_count, areas)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)
+       ON CONFLICT (id) DO UPDATE SET
+         site_name = EXCLUDED.site_name, address = EXCLUDED.address, postal_code = EXCLUDED.postal_code,
+         city = EXCLUDED.city, country = EXCLUDED.country, building_type = EXCLUDED.building_type,
+         floors_count = EXCLUDED.floors_count, area_square_meters = EXCLUDED.area_square_meters,
+         total_staff_count = EXCLUDED.total_staff_count, areas = EXCLUDED.areas`,
+      [site.id, site.customerId, site.siteName, site.address, site.postalCode, site.city, site.country, site.buildingType, site.floorsCount, site.areaSquareMeters, site.totalStaffCount, JSON.stringify(site.areas)]
+    );
     return site;
   }
 
-  static deleteSite(id: string): boolean {
-    this.ensureInitialized();
-    return this.sites.delete(id);
+  static async deleteSite(id: string): Promise<boolean> {
+    await ensureSeeded();
+    const { rows } = await query("DELETE FROM sites WHERE id = $1 RETURNING id", [id]);
+    return rows.length > 0;
   }
 
-  // Cases
-  static getCases(filters?: { customerId?: string; state?: string; search?: string }): SolutionCase[] {
-    this.ensureInitialized();
-    let list = Array.from(this.cases.values());
-
+  // -------------------------------------------------------------- cases
+  static async getCases(filters?: { customerId?: string; state?: string; search?: string }): Promise<SolutionCase[]> {
+    await ensureSeeded();
+    const where: string[] = [];
+    const params: unknown[] = [];
     if (filters?.customerId) {
-      list = list.filter((c) => c.customerId === filters.customerId);
+      params.push(filters.customerId);
+      where.push(`c.customer_id = $${params.length}`);
     }
     if (filters?.state) {
-      list = list.filter((c) => c.lifecycleState === filters.state);
+      params.push(filters.state);
+      where.push(`c.lifecycle_state = $${params.length}`);
     }
     if (filters?.search) {
-      const q = filters.search.toLowerCase();
-      list = list.filter(
-        (c) =>
-          c.caseNumber.toLowerCase().includes(q) ||
-          c.title.toLowerCase().includes(q) ||
-          (c.customer?.companyName || "").toLowerCase().includes(q)
-      );
+      params.push(`%${filters.search.toLowerCase()}%`);
+      const n = params.length;
+      where.push(`(LOWER(c.case_number) LIKE $${n} OR LOWER(c.title) LIKE $${n} OR LOWER(cu.company_name) LIKE $${n})`);
     }
-
-    return list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+    const sql =
+      `SELECT ${CASE_COLUMNS} FROM cases c JOIN customers cu ON cu.id = c.customer_id` +
+      (where.length ? ` WHERE ${where.join(" AND ")}` : "") +
+      ` ORDER BY c.updated_at DESC`;
+    const { rows } = await query(sql, params);
+    return rows.map(rowToCase);
   }
 
-  static getCaseById(id: string): SolutionCase | undefined {
-    this.ensureInitialized();
-    return this.cases.get(id);
+  static async getCaseById(id: string): Promise<SolutionCase | undefined> {
+    await ensureSeeded();
+    const { rows } = await query(
+      `SELECT ${CASE_COLUMNS} FROM cases c JOIN customers cu ON cu.id = c.customer_id WHERE c.id = $1`,
+      [id]
+    );
+    return rows[0] ? rowToCase(rows[0]) : undefined;
   }
 
-  static saveCase(solutionCase: SolutionCase, actorUser?: User): SolutionCase {
-    this.ensureInitialized();
-    const existing = this.cases.get(solutionCase.id);
+  /**
+   * Upserts a case with optimistic-concurrency protection:
+   * the incoming `version` must not lag behind the stored one. Version bumps
+   * and the audit write happen inside one transaction.
+   */
+  static async saveCase(solutionCase: SolutionCase, actorUser?: User): Promise<SolutionCase> {
+    await ensureSeeded();
+    return withTransaction(async (q) => {
+      const { rows: existingRows } = await q("SELECT * FROM cases WHERE id = $1", [solutionCase.id]);
+      const existing = existingRows[0];
 
-    // Optimistic concurrency check
-    if (existing && solutionCase.version !== undefined && solutionCase.version < existing.version) {
-      throw new Error(`Concurrency Conflict: Case ${solutionCase.caseNumber} was modified by another user. Please reload.`);
-    }
-
-    const updatedCase: SolutionCase = {
-      ...solutionCase,
-      version: (existing?.version || 0) + 1,
-      updatedAt: new Date().toISOString()
-    };
-
-    // Attach customer object if missing
-    if (!updatedCase.customer && updatedCase.customerId) {
-      updatedCase.customer = this.customers.get(updatedCase.customerId);
-    }
-
-    this.cases.set(updatedCase.id, updatedCase);
-
-    if (actorUser) {
-      AuditService.logEvent({
-        caseId: updatedCase.id,
-        caseNumber: updatedCase.caseNumber,
-        actorId: actorUser.id,
-        actorName: actorUser.name,
-        actorRole: actorUser.role,
-        action: existing ? "CASE_UPDATED" : "CASE_CREATED",
-        resource: "SolutionCase",
-        resourceId: updatedCase.id,
-        previousState: existing ? { state: existing.lifecycleState, version: existing.version } : undefined,
-        newState: { state: updatedCase.lifecycleState, version: updatedCase.version }
-      });
-    }
-
-    return updatedCase;
-  }
-
-  // Expert Requests Queue
-  static getAllExpertRequests(filters?: { domain?: string; status?: string }): ExpertRequest[] {
-    this.ensureInitialized();
-    const allRequests: ExpertRequest[] = [];
-    for (const sc of this.cases.values()) {
-      if (sc.expertRequests) {
-        for (const req of sc.expertRequests) {
-          allRequests.push(req);
-        }
+      if (existing && solutionCase.version !== undefined && solutionCase.version < existing.version) {
+        throw new Error(
+          `Concurrency Conflict: Case ${solutionCase.caseNumber} was modified by another user. Please reload.`
+        );
       }
-    }
 
+      const newVersion = (existing?.version ?? 0) + 1;
+      const updatedAt = new Date().toISOString();
+
+      await q(
+        `INSERT INTO cases (id, case_number, customer_id, title, assigned_commercial_id, assigned_commercial_name,
+                            participating_expert_domains, lifecycle_state, priority, classification, version,
+                            completeness_percentage, sites, existing_assets, questionnaire, qualification_result,
+                            expert_requests, bom_items, offers, documents, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17::jsonb,$18::jsonb,$19::jsonb,$20::jsonb,$21,$22)
+         ON CONFLICT (id) DO UPDATE SET
+           title = EXCLUDED.title, assigned_commercial_id = EXCLUDED.assigned_commercial_id,
+           assigned_commercial_name = EXCLUDED.assigned_commercial_name,
+           participating_expert_domains = EXCLUDED.participating_expert_domains,
+           lifecycle_state = EXCLUDED.lifecycle_state, priority = EXCLUDED.priority,
+           classification = EXCLUDED.classification, version = EXCLUDED.version,
+           completeness_percentage = EXCLUDED.completeness_percentage, sites = EXCLUDED.sites,
+           existing_assets = EXCLUDED.existing_assets, questionnaire = EXCLUDED.questionnaire,
+           qualification_result = EXCLUDED.qualification_result, expert_requests = EXCLUDED.expert_requests,
+           bom_items = EXCLUDED.bom_items, offers = EXCLUDED.offers, documents = EXCLUDED.documents,
+           updated_at = EXCLUDED.updated_at`,
+        [
+          solutionCase.id, solutionCase.caseNumber, solutionCase.customerId, solutionCase.title,
+          solutionCase.assignedCommercialId, solutionCase.assignedCommercialName,
+          JSON.stringify(solutionCase.participatingExpertDomains ?? []), solutionCase.lifecycleState,
+          solutionCase.priority, solutionCase.classification, newVersion, solutionCase.completenessPercentage,
+          JSON.stringify(solutionCase.sites ?? []), JSON.stringify(solutionCase.existingAssets ?? []),
+          solutionCase.questionnaire ? JSON.stringify(solutionCase.questionnaire) : null,
+          solutionCase.qualificationResult ? JSON.stringify(solutionCase.qualificationResult) : null,
+          JSON.stringify(solutionCase.expertRequests ?? []), JSON.stringify(solutionCase.bomItems ?? []),
+          JSON.stringify(solutionCase.offers ?? []), JSON.stringify(solutionCase.documents ?? []),
+          solutionCase.createdAt, updatedAt,
+        ]
+      );
+
+      if (actorUser) {
+        await AuditService.logEvent({
+          caseId: solutionCase.id,
+          caseNumber: solutionCase.caseNumber,
+          actorId: actorUser.id,
+          actorName: actorUser.name,
+          actorRole: actorUser.role,
+          action: existing ? "CASE_UPDATED" : "CASE_CREATED",
+          resource: "SolutionCase",
+          resourceId: solutionCase.id,
+          previousState: existing ? { state: existing.lifecycle_state, version: existing.version } : undefined,
+          newState: { state: solutionCase.lifecycleState, version: newVersion },
+        });
+      }
+
+      const saved = await q(
+        `SELECT ${CASE_COLUMNS} FROM cases c JOIN customers cu ON cu.id = c.customer_id WHERE c.id = $1`,
+        [solutionCase.id]
+      );
+      return rowToCase(saved.rows[0]);
+    });
+  }
+
+  // --------------------------------------------------- expert requests
+  static async getAllExpertRequests(filters?: { domain?: string; status?: string }): Promise<ExpertRequest[]> {
+    await ensureSeeded();
+    const { rows } = await query("SELECT expert_requests FROM cases");
+    let allRequests: ExpertRequest[] = [];
+    for (const r of rows) {
+      if (Array.isArray(r.expert_requests)) allRequests = allRequests.concat(r.expert_requests);
+    }
     let filtered = allRequests;
-    if (filters?.domain) {
-      filtered = filtered.filter((r) => r.domain === filters.domain);
-    }
-    if (filters?.status) {
-      filtered = filtered.filter((r) => r.status === filters.status);
-    }
-
+    if (filters?.domain) filtered = filtered.filter((r) => r.domain === filters.domain);
+    if (filters?.status) filtered = filtered.filter((r) => r.status === filters.status);
     return filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 }

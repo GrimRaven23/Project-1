@@ -12,11 +12,11 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const guard = ApiGuard.verifyAccess(request, "expert_requests:create");
+  const guard = await ApiGuard.verifyAccess(request, "expert_requests:create");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
-  const currentCase = DatabaseRepository.getCaseById(id);
+  const currentCase = await DatabaseRepository.getCaseById(id);
   if (!currentCase || !ApiGuard.canAccessCase(user, currentCase)) {
     return ApiGuard.notFound("Case");
   }
@@ -108,7 +108,7 @@ export async function POST(
     }
   }
 
-  const updatedCase = DatabaseRepository.saveCase(
+  const updatedCase = await DatabaseRepository.saveCase(
     {
       ...currentCase,
       expertRequests: updatedRequests,
@@ -117,7 +117,7 @@ export async function POST(
     user
   );
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     caseId: currentCase.id,
     caseNumber: currentCase.caseNumber,
     actorId: user.id,
@@ -147,11 +147,11 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const guard = ApiGuard.verifyAccess(request, "expert_requests:respond");
+  const guard = await ApiGuard.verifyAccess(request, "expert_requests:respond");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
-  const currentCase = DatabaseRepository.getCaseById(id);
+  const currentCase = await DatabaseRepository.getCaseById(id);
   if (!currentCase || !ApiGuard.canAccessCase(user, currentCase)) {
     return ApiGuard.notFound("Case");
   }
@@ -277,7 +277,7 @@ export async function PUT(
     nextState = step.valid ? "EXPERT_REVIEW_IN_PROGRESS" : provisional.lifecycleState;
   }
 
-  const updatedCase = DatabaseRepository.saveCase(
+  const updatedCase = await DatabaseRepository.saveCase(
     {
       ...currentCase,
       expertRequests: updatedRequests,
@@ -286,7 +286,7 @@ export async function PUT(
     user
   );
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     caseId: currentCase.id,
     caseNumber: currentCase.caseNumber,
     actorId: user.id,

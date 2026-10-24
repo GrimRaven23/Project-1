@@ -12,7 +12,7 @@ import { z } from "zod";
  * expert request they own (see ApiGuard.canAccessCase).
  */
 export async function GET(request: NextRequest) {
-  const guard = ApiGuard.verifyAccess(request, "cases:view_assigned");
+  const guard = await ApiGuard.verifyAccess(request, "cases:view_assigned");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   const search = searchParams.get("search") || undefined;
   const state = searchParams.get("state") || undefined;
 
-  let cases = DatabaseRepository.getCases({ search, state });
+  let cases = await DatabaseRepository.getCases({ search, state });
   cases = cases.filter((c) => ApiGuard.canAccessCase(user, c));
 
   const maskedCases = cases.map((c) => DataMaskingService.maskCase(c, user.role));
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
  * forge ownership, skip the state machine, or pre-approve its own offer.
  */
 export async function POST(request: NextRequest) {
-  const guard = ApiGuard.verifyAccess(request, "cases:create");
+  const guard = await ApiGuard.verifyAccess(request, "cases:create");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
@@ -60,14 +60,14 @@ export async function POST(request: NextRequest) {
 
   const { customerId, title, priority, classification, siteIds, questionnaire } = parsed.data;
 
-  const customer = DatabaseRepository.getCustomerById(customerId);
+  const customer = await DatabaseRepository.getCustomerById(customerId);
   if (!customer) return ApiGuard.notFound("Customer");
-  if (!ApiGuard.canAccessCustomer(user, customer)) {
+  if (!(await ApiGuard.canAccessCustomer(user, customer))) {
     return ApiGuard.notFound("Customer");
   }
 
   // Duplicate detection: one open case per customer+title.
-  const duplicate = DatabaseRepository.getCases({ customerId }).find(
+  const duplicate = (await DatabaseRepository.getCases({ customerId })).find(
     (c) =>
       c.title.trim().toLowerCase() === title.trim().toLowerCase() &&
       c.lifecycleState !== "CANCELLED" &&
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Resolve requested sites, keeping only those that really belong to the customer.
-  const customerSites = DatabaseRepository.getSitesByCustomerId(customer.id);
+  const customerSites = await DatabaseRepository.getSitesByCustomerId(customer.id);
   const sites = (siteIds || [])
     .map((sid) => customerSites.find((s) => s.id === sid))
     .filter((s): s is NonNullable<typeof s> => Boolean(s));
@@ -115,10 +115,10 @@ export async function POST(request: NextRequest) {
     updatedAt: now
   };
 
-  const saved = DatabaseRepository.saveCase(newCase, user);
+  const saved = await DatabaseRepository.saveCase(newCase, user);
   const masked = DataMaskingService.maskCase(saved, user.role);
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     caseId: saved.id,
     caseNumber: saved.caseNumber,
     actorId: user.id,

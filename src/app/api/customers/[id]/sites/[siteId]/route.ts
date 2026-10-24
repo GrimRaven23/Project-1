@@ -12,16 +12,16 @@ export async function PUT(
   { params }: { params: Promise<{ id: string; siteId: string }> }
 ) {
   const { id, siteId } = await params;
-  const guard = ApiGuard.verifyAccess(request, "customers:update");
+  const guard = await ApiGuard.verifyAccess(request, "customers:update");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
-  const customer = DatabaseRepository.getCustomerById(id);
-  if (!customer || !ApiGuard.canAccessCustomer(user, customer)) {
+  const customer = await DatabaseRepository.getCustomerById(id);
+  if (!customer || !(await ApiGuard.canAccessCustomer(user, customer))) {
     return ApiGuard.notFound("Customer");
   }
 
-  const site = DatabaseRepository.getSiteById(siteId);
+  const site = await DatabaseRepository.getSiteById(siteId);
   if (!site || site.customerId !== customer.id) return ApiGuard.notFound("Site");
 
   let body: unknown;
@@ -38,9 +38,9 @@ export async function PUT(
     );
   }
 
-  const updated = DatabaseRepository.saveSite({ ...site, ...parsed.data });
+  const updated = await DatabaseRepository.saveSite({ ...site, ...parsed.data });
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     actorId: user.id,
     actorName: user.name,
     actorRole: user.role,
@@ -65,19 +65,19 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string; siteId: string }> }
 ) {
   const { id, siteId } = await params;
-  const guard = ApiGuard.verifyAccess(request, "customers:update");
+  const guard = await ApiGuard.verifyAccess(request, "customers:update");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
-  const customer = DatabaseRepository.getCustomerById(id);
-  if (!customer || !ApiGuard.canAccessCustomer(user, customer)) {
+  const customer = await DatabaseRepository.getCustomerById(id);
+  if (!customer || !(await ApiGuard.canAccessCustomer(user, customer))) {
     return ApiGuard.notFound("Customer");
   }
 
-  const site = DatabaseRepository.getSiteById(siteId);
+  const site = await DatabaseRepository.getSiteById(siteId);
   if (!site || site.customerId !== customer.id) return ApiGuard.notFound("Site");
 
-  const referencingCases = DatabaseRepository.getCases({ customerId: customer.id }).filter(
+  const referencingCases = (await DatabaseRepository.getCases({ customerId: customer.id })).filter(
     (c) => c.sites?.some((s) => s.id === site.id)
   );
   if (referencingCases.length > 0) {
@@ -89,9 +89,9 @@ export async function DELETE(
     );
   }
 
-  DatabaseRepository.deleteSite(site.id);
+  await DatabaseRepository.deleteSite(site.id);
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     actorId: user.id,
     actorName: user.name,
     actorRole: user.role,

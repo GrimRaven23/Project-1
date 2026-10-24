@@ -26,7 +26,7 @@ export class ApiGuard {
    * signed JWT through the same path as the login form — so the guard never needs
    * a bypass branch.
    */
-  static authenticate(request: NextRequest): AuthResult {
+  static async authenticate(request: NextRequest): Promise<AuthResult> {
     // 1. Check Bearer token in Authorization header
     const authHeader = request.headers.get("authorization");
     let token: string | null = null;
@@ -59,7 +59,7 @@ export class ApiGuard {
       // The user MUST still exist in the store. Trusting the signed payload alone
       // would let a token minted for a since-deleted or deactivated account keep
       // working, which defeats any revocation path.
-      const user = DatabaseRepository.getUserById(payload.id);
+      const user = await DatabaseRepository.getUserById(payload.id);
       if (!user) {
         return {
           user: null,
@@ -82,11 +82,11 @@ export class ApiGuard {
   /**
    * Helper that returns a 401/403 NextResponse if unauthorized, or null if allowed
    */
-  static verifyAccess(
+  static async verifyAccess(
     request: NextRequest,
     requiredPermission?: Permission
-  ): { user: User } | NextResponse {
-    const auth = this.authenticate(request);
+  ): Promise<{ user: User } | NextResponse> {
+    const auth = await this.authenticate(request);
 
     if (!auth.user) {
       return NextResponse.json(
@@ -119,10 +119,10 @@ export class ApiGuard {
    * / an `assignedExpertUserId` on one of its expert requests (expert side).
    * Returns false for anything it cannot positively authorise.
    */
-  static canAccessCustomer(
+  static async canAccessCustomer(
     user: User,
     customer: { id?: string; accountManagerId?: string } | null | undefined
-  ): boolean {
+  ): Promise<boolean> {
     if (!customer) return false;
     if (RbacGuard.hasPermission(user.role, "customers:view_all")) return true;
     if (customer.accountManagerId === user.id) return true;
@@ -130,9 +130,8 @@ export class ApiGuard {
     // Domain experts hold only `cases:view_assigned`, but they still need the
     // customer record behind a case they are working on.
     if (customer.id) {
-      const assigned = DatabaseRepository.getCases({ customerId: customer.id }).some((c) =>
-        this.canAccessCase(user, c)
-      );
+      const cases = await DatabaseRepository.getCases({ customerId: customer.id });
+      const assigned = cases.some((c) => this.canAccessCase(user, c));
       if (assigned) return true;
     }
     return false;

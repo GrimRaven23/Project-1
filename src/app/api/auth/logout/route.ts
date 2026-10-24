@@ -4,10 +4,10 @@ import { ApiGuard } from "@/core/security/api-guard";
 import { AuditService } from "@/core/audit/audit-logger";
 
 export async function POST(request: NextRequest) {
-  const auth = ApiGuard.authenticate(request);
+  const auth = await ApiGuard.authenticate(request);
 
   if (auth.user) {
-    AuditService.logEvent({
+    await AuditService.logEvent({
       actorId: auth.user.id,
       actorName: auth.user.name,
       actorRole: auth.user.role,

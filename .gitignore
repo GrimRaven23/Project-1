@@ -46,3 +46,6 @@ Thumbs.db
 
 # Local docker compose secrets (template: docker/docker-compose.env.example)
 /docker/docker-compose.env
+
+# Embedded PGlite database files (local development persistence)
+.data/

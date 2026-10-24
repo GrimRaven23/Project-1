@@ -11,11 +11,11 @@ import { z } from "zod";
  * Shared lookup that 404s (rather than 403s) when the caller may not see the
  * case, so we never confirm the existence of another team's records.
  */
-function findAccessibleCase(request: NextRequest, caseId: string) {
-  const guard = ApiGuard.verifyAccess(request, "cases:view_assigned");
+async function findAccessibleCase(request: NextRequest, caseId: string): Promise<any> {
+  const guard = await ApiGuard.verifyAccess(request, "cases:view_assigned");
   if (guard instanceof NextResponse) return { error: guard };
 
-  const targetCase = DatabaseRepository.getCaseById(caseId);
+  const targetCase = await DatabaseRepository.getCaseById(caseId);
   if (!targetCase || !ApiGuard.canAccessCase(guard.user, targetCase)) {
     return { error: ApiGuard.notFound("Case") };
   }
@@ -24,7 +24,7 @@ function findAccessibleCase(request: NextRequest, caseId: string) {
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const scope = findAccessibleCase(request, id);
+  const scope = await findAccessibleCase(request, id);
   if (scope.error) return scope.error;
 
   const masked = DataMaskingService.maskCase(scope.targetCase, scope.user.role);
@@ -42,11 +42,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
  */
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const scope = findAccessibleCase(request, id);
+  const scope = await findAccessibleCase(request, id);
   if (scope.error) return scope.error;
   const { user, targetCase: existingCase } = scope;
 
-  const updateGuard = ApiGuard.verifyAccess(request, "cases:update");
+  const updateGuard = await ApiGuard.verifyAccess(request, "cases:update");
   if (updateGuard instanceof NextResponse) return updateGuard;
 
   let body: unknown;
@@ -85,14 +85,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   // Re-resolve sites if the caller supplied a new list, scoped to this customer.
   let sites = existingCase.sites;
   if (input.siteIds) {
-    const customerSites = DatabaseRepository.getSitesByCustomerId(existingCase.customerId);
+    const customerSites = await DatabaseRepository.getSitesByCustomerId(existingCase.customerId);
     sites = input.siteIds
       .map((sid) => customerSites.find((s) => s.id === sid))
       .filter((s): s is NonNullable<typeof s> => Boolean(s));
   }
 
   try {
-    const updated = DatabaseRepository.saveCase(
+    const updated = await DatabaseRepository.saveCase(
       {
         ...existingCase,
         ...(input.title !== undefined ? { title: input.title } : {}),
@@ -129,7 +129,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
  */
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const scope = findAccessibleCase(request, id);
+  const scope = await findAccessibleCase(request, id);
   if (scope.error) return scope.error;
   const { user, targetCase: existingCase } = scope;
 
@@ -146,12 +146,12 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   }
 
   const previousState = existingCase.lifecycleState;
-  const saved = DatabaseRepository.saveCase(
+  const saved = await DatabaseRepository.saveCase(
     { ...existingCase, lifecycleState: "CANCELLED" },
     user
   );
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     caseId: existingCase.id,
     caseNumber: existingCase.caseNumber,
     actorId: user.id,

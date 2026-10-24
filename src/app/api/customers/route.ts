@@ -11,7 +11,7 @@ import { z } from "zod";
  * Guarded by `customers:create` (SUPER_ADMIN, PLATFORM_ADMIN, COMMERCIAL_*).
  */
 export async function POST(request: NextRequest) {
-  const guard = ApiGuard.verifyAccess(request, "customers:create");
+  const guard = await ApiGuard.verifyAccess(request, "customers:create");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   const { companyName, sirenOrVat, industrySegment, primaryContact } = parsed.data;
 
   // Duplicate detection: same legal identifier (SIREN/VAT) blocks a second record.
-  const existing = DatabaseRepository.getCustomers().find(
+  const existing = (await DatabaseRepository.getCustomers()).find(
     (c) => c.sirenOrVat.toLowerCase() === sirenOrVat.toLowerCase()
   );
   if (existing) {
@@ -56,9 +56,9 @@ export async function POST(request: NextRequest) {
     updatedAt: now
   };
 
-  DatabaseRepository.saveCustomer(customer);
+  await DatabaseRepository.saveCustomer(customer);
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     actorId: user.id,
     actorName: user.name,
     actorRole: user.role,
@@ -78,14 +78,14 @@ export async function POST(request: NextRequest) {
  * see every account.
  */
 export async function GET(request: NextRequest) {
-  const guard = ApiGuard.verifyAccess(request, "customers:view");
+  const guard = await ApiGuard.verifyAccess(request, "customers:view");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
   const { searchParams } = new URL(request.url);
   const search = searchParams.get("search") || undefined;
 
-  let customers = DatabaseRepository.getCustomers(search);
+  let customers = await DatabaseRepository.getCustomers(search);
 
   // Scope to the caller's own accounts unless they hold customers:view_all.
   // (canAccessCustomer also grants experts access to customers behind their cases.)

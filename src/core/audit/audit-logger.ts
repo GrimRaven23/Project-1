@@ -1,30 +1,52 @@
 /**
- * Cryptographically Structured Immutable Audit Logger
- * Records actor, timestamp, action, state differences, IP metadata, and correlation IDs.
+ * Append-only structured audit logger backed by the `audit_log` table.
+ *
+ * Records actor, timestamp, action, state differences, IP metadata and
+ * correlation IDs. The table itself is append-only (UPDATE/DELETE neutered by
+ * SQL rules — see migrations.ts), so audit history survives restarts and
+ * cannot be rewritten by any code path.
  */
 
 import { AuditLogEntry, UserRole } from "../domain/types";
+import { query, withTransaction } from "../storage/connection";
+
+interface AuditParams {
+  caseId?: string;
+  caseNumber?: string;
+  actorId: string;
+  actorName: string;
+  actorRole: UserRole;
+  action: string;
+  resource: string;
+  resourceId: string;
+  previousState?: unknown;
+  newState?: unknown;
+  ipAddress?: string;
+  correlationId?: string;
+}
+
+function rowToEntry(r: Record<string, any>): AuditLogEntry {
+  return {
+    id: r.id,
+    caseId: r.case_id ?? undefined,
+    caseNumber: r.case_number ?? undefined,
+    actorId: r.actor_id,
+    actorName: r.actor_name,
+    actorRole: r.actor_role,
+    action: r.action,
+    resource: r.resource,
+    resourceId: r.resource_id,
+    previousState: r.previous_state ?? undefined,
+    newState: r.new_state ?? undefined,
+    ipAddress: r.ip_address ?? undefined,
+    correlationId: r.correlation_id,
+    timestamp: r.timestamp,
+  };
+}
 
 export class AuditService {
-  private static inMemoryLogs: AuditLogEntry[] = [];
-
-  /**
-   * Logs an immutable audit event
-   */
-  static logEvent(params: {
-    caseId?: string;
-    caseNumber?: string;
-    actorId: string;
-    actorName: string;
-    actorRole: UserRole;
-    action: string;
-    resource: string;
-    resourceId: string;
-    previousState?: any;
-    newState?: any;
-    ipAddress?: string;
-    correlationId?: string;
-  }): AuditLogEntry {
+  /** Writes an immutable audit event. Safe to call inside an open transaction. */
+  static async logEvent(params: AuditParams): Promise<AuditLogEntry> {
     const entry: AuditLogEntry = {
       id: `AUD-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
       caseId: params.caseId,
@@ -39,29 +61,55 @@ export class AuditService {
       newState: params.newState ? JSON.parse(JSON.stringify(params.newState)) : undefined,
       ipAddress: params.ipAddress || "127.0.0.1",
       correlationId: params.correlationId || `corr-${Date.now()}`,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     };
 
-    this.inMemoryLogs.unshift(entry);
+    await query(
+      `INSERT INTO audit_log (id, case_id, case_number, actor_id, actor_name, actor_role, action,
+                              resource, resource_id, previous_state, new_state, ip_address,
+                              correlation_id, timestamp)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12,$13,$14)`,
+      [
+        entry.id, entry.caseId ?? null, entry.caseNumber ?? null, entry.actorId, entry.actorName,
+        entry.actorRole, entry.action, entry.resource, entry.resourceId,
+        entry.previousState !== undefined ? JSON.stringify(entry.previousState) : null,
+        entry.newState !== undefined ? JSON.stringify(entry.newState) : null,
+        entry.ipAddress ?? null, entry.correlationId, entry.timestamp,
+      ]
+    );
     return entry;
   }
 
-  /**
-   * Retrieves audit logs with filtering
-   */
-  static getLogs(filters?: { caseId?: string; resource?: string; actorId?: string; limit?: number }): AuditLogEntry[] {
-    let result = [...this.inMemoryLogs];
-
+  /** Reads audit events with filtering (newest first). */
+  static async getLogs(filters?: {
+    caseId?: string;
+    resource?: string;
+    actorId?: string;
+    limit?: number;
+  }): Promise<AuditLogEntry[]> {
+    const where: string[] = [];
+    const params: unknown[] = [];
     if (filters?.caseId) {
-      result = result.filter((l) => l.caseId === filters.caseId);
+      params.push(filters.caseId);
+      where.push(`case_id = $${params.length}`);
     }
     if (filters?.resource) {
-      result = result.filter((l) => l.resource === filters.resource);
+      params.push(filters.resource);
+      where.push(`resource = $${params.length}`);
     }
     if (filters?.actorId) {
-      result = result.filter((l) => l.actorId === filters.actorId);
+      params.push(filters.actorId);
+      where.push(`actor_id = $${params.length}`);
     }
-
-    return result.slice(0, filters?.limit || 100);
+    params.push(Math.min(filters?.limit || 100, 500));
+    const sql =
+      `SELECT * FROM audit_log` +
+      (where.length ? ` WHERE ${where.join(" AND ")}` : "") +
+      ` ORDER BY timestamp DESC, id DESC LIMIT $${params.length}`;
+    const { rows } = await query(sql, params);
+    return rows.map(rowToEntry);
   }
 }
+
+// Re-exported so transaction-aware callers can share one connection.
+export { withTransaction };

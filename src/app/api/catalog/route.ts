@@ -6,7 +6,7 @@ import { AuditService } from "@/core/audit/audit-logger";
 
 export async function GET(request: NextRequest) {
   // Catalog contains commercial pricing — require an authenticated viewer.
-  const guard = ApiGuard.verifyAccess(request, "catalog:view");
+  const guard = await ApiGuard.verifyAccess(request, "catalog:view");
   if (guard instanceof NextResponse) return guard;
 
   const { searchParams } = new URL(request.url);
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const guard = ApiGuard.verifyAccess(request, "catalog:manage");
+  const guard = await ApiGuard.verifyAccess(request, "catalog:manage");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
 
   CatalogService.addProduct(newProduct);
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     actorId: user.id,
     actorName: user.name,
     actorRole: user.role,

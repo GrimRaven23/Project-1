@@ -9,15 +9,15 @@ import { z } from "zod";
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const guard = ApiGuard.verifyAccess(request, "customers:view");
+  const guard = await ApiGuard.verifyAccess(request, "customers:view");
   if (guard instanceof NextResponse) return guard;
 
-  const customer = DatabaseRepository.getCustomerById(id);
-  if (!customer || !ApiGuard.canAccessCustomer(guard.user, customer)) {
+  const customer = await DatabaseRepository.getCustomerById(id);
+  if (!customer || !(await ApiGuard.canAccessCustomer(guard.user, customer))) {
     return ApiGuard.notFound("Customer");
   }
 
-  const sites = DatabaseRepository.getSitesByCustomerId(customer.id);
+  const sites = await DatabaseRepository.getSitesByCustomerId(customer.id);
   return NextResponse.json({ data: sites, total: sites.length });
 }
 
@@ -28,12 +28,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const guard = ApiGuard.verifyAccess(request, "customers:update");
+  const guard = await ApiGuard.verifyAccess(request, "customers:update");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
-  const customer = DatabaseRepository.getCustomerById(id);
-  if (!customer || !ApiGuard.canAccessCustomer(user, customer)) {
+  const customer = await DatabaseRepository.getCustomerById(id);
+  if (!customer || !(await ApiGuard.canAccessCustomer(user, customer))) {
     return ApiGuard.notFound("Customer");
   }
 
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const data = parsed.data;
 
   // Duplicate detection: an identical site name under the same customer is a mistake.
-  const existing = DatabaseRepository.getSitesByCustomerId(customer.id);
+  const existing = await DatabaseRepository.getSitesByCustomerId(customer.id);
   if (existing.some((s) => s.siteName.toLowerCase() === data.siteName.toLowerCase())) {
     return NextResponse.json(
       { error: `A site named '${data.siteName}' already exists for this customer` },
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return ApiGuard.badRequest("areaSquareMeters and totalStaffCount must be positive");
   }
 
-  const site = DatabaseRepository.saveSite({
+  const site = await DatabaseRepository.saveSite({
     id: `SITE-${Date.now().toString(36).toUpperCase()}`,
     customerId: customer.id,
     siteName: data.siteName,
@@ -85,7 +85,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     areas: data.areas
   });
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     actorId: user.id,
     actorName: user.name,
     actorRole: user.role,

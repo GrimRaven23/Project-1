@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "userId is required" }, { status: 400 });
   }
 
-  const user = DatabaseRepository.getUserById(userId);
+  const user = await DatabaseRepository.getUserById(userId);
   if (!user) {
     return NextResponse.json({ error: "Persona not found" }, { status: 404 });
   }
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
 
   const token = JwtService.signToken(user);
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     actorId: user.id,
     actorName: user.name,
     actorRole: user.role,

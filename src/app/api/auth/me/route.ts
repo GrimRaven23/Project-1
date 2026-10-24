@@ -3,7 +3,7 @@ import { ApiGuard } from "@/core/security/api-guard";
 import { ROLE_PERMISSIONS } from "@/core/security/rbac";
 
 export async function GET(request: NextRequest) {
-  const auth = ApiGuard.authenticate(request);
+  const auth = await ApiGuard.authenticate(request);
 
   if (!auth.user) {
     return NextResponse.json(

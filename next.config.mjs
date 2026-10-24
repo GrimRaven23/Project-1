@@ -2,6 +2,11 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Keep the database drivers out of the webpack bundle. Bundling them breaks
+  // PGlite's import.meta.url-based WASM resolution (ERR_INVALID_ARG_TYPE at
+  // runtime) and pg's native module loading; both must resolve as real Node
+  // modules from node_modules.
+  serverExternalPackages: ["@electric-sql/pglite", "pg"],
   headers: async () => {
     return [
       {

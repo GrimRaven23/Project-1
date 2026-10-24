@@ -5,13 +5,13 @@ import { AuditService } from "@/core/audit/audit-logger";
 import { z } from "zod";
 
 /** Shared access check for any /api/customers/[id]/... sub-resource. */
-function resolveScopedCustomer(request: NextRequest, customerId: string) {
-  const guard = ApiGuard.verifyAccess(request, "customers:view");
+async function resolveScopedCustomer(request: NextRequest, customerId: string): Promise<any> {
+  const guard = await ApiGuard.verifyAccess(request, "customers:view");
   if (guard instanceof NextResponse) return { error: guard };
 
-  const customer = DatabaseRepository.getCustomerById(customerId);
+  const customer = await DatabaseRepository.getCustomerById(customerId);
   // Out-of-scope => 404, so we never confirm existence to an unauthorised caller.
-  if (!customer || !ApiGuard.canAccessCustomer(guard.user, customer)) {
+  if (!customer || !(await ApiGuard.canAccessCustomer(guard.user, customer))) {
     return { error: ApiGuard.notFound("Customer") };
   }
   return { user: guard.user, customer };
@@ -20,22 +20,22 @@ function resolveScopedCustomer(request: NextRequest, customerId: string) {
 /** GET /api/customers/[id]/contacts */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const scope = resolveScopedCustomer(request, id);
+  const scope = await resolveScopedCustomer(request, id);
   if (scope.error) return scope.error;
 
-  const contacts = DatabaseRepository.getContactsByCustomerId(id);
+  const contacts = await DatabaseRepository.getContactsByCustomerId(id);
   return NextResponse.json({ data: contacts, total: contacts.length });
 }
 
 /** POST /api/customers/[id]/contacts */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const guard = ApiGuard.verifyAccess(request, "customers:update");
+  const guard = await ApiGuard.verifyAccess(request, "customers:update");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
-  const customer = DatabaseRepository.getCustomerById(id);
-  if (!customer || !ApiGuard.canAccessCustomer(user, customer)) {
+  const customer = await DatabaseRepository.getCustomerById(id);
+  if (!customer || !(await ApiGuard.canAccessCustomer(user, customer))) {
     return ApiGuard.notFound("Customer");
   }
 
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   // Duplicate detection within the customer's address book (same email).
-  const existing = DatabaseRepository.getContactsByCustomerId(customer.id);
+  const existing = await DatabaseRepository.getContactsByCustomerId(customer.id);
   if (existing.some((c) => c.email.toLowerCase() === parsed.data.email.toLowerCase())) {
     return NextResponse.json(
       { error: `A contact with email '${parsed.data.email}' already exists for this customer` },
@@ -68,11 +68,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // Only one primary per customer: demote the previous primary if we are promoting a new one.
   if (isPrimary) {
     for (const c of existing.filter((c) => c.isPrimary)) {
-      DatabaseRepository.saveContact({ ...c, isPrimary: false, updatedAt: now });
+      await DatabaseRepository.saveContact({ ...c, isPrimary: false, updatedAt: now });
     }
   }
 
-  const contact = DatabaseRepository.saveContact({
+  const contact = await DatabaseRepository.saveContact({
     id: `CON-${Date.now().toString(36).toUpperCase()}`,
     customerId: customer.id,
     name: parsed.data.name,
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // Keep the denormalised primaryContact in sync so legacy readers stay correct.
   if (isPrimary) {
-    DatabaseRepository.saveCustomer({
+    await DatabaseRepository.saveCustomer({
       ...customer,
       primaryContact: {
         name: contact.name,
@@ -98,7 +98,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
   }
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     actorId: user.id,
     actorName: user.name,
     actorRole: user.role,

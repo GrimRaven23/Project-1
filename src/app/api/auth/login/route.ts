@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
 
     const key = clientKey(request, email);
     if (isRateLimited(key)) {
-      AuditService.logEvent({
+      await AuditService.logEvent({
         actorId: "ANONYMOUS",
         actorName: email,
         actorRole: "COMMERCIAL_AGENT",
@@ -75,14 +75,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const users = DatabaseRepository.getUsers();
-    const targetUser = users.find(
-      (u) => u.email.toLowerCase() === email.trim().toLowerCase()
-    );
+    const targetUser = await DatabaseRepository.getUserByEmail(email);
 
     if (!targetUser) {
       recordFailure(key);
-      AuditService.logEvent({
+      await AuditService.logEvent({
         actorId: "ANONYMOUS",
         actorName: email,
         actorRole: "COMMERCIAL_AGENT",
@@ -114,7 +111,7 @@ export async function POST(request: NextRequest) {
 
     if (!isValidPassword) {
       recordFailure(key);
-      AuditService.logEvent({
+      await AuditService.logEvent({
         actorId: targetUser.id,
         actorName: targetUser.name,
         actorRole: targetUser.role,
@@ -137,7 +134,7 @@ export async function POST(request: NextRequest) {
     const token = JwtService.signToken(targetUser);
 
     // Audit log success
-    AuditService.logEvent({
+    await AuditService.logEvent({
       actorId: targetUser.id,
       actorName: targetUser.name,
       actorRole: targetUser.role,
@@ -161,8 +158,9 @@ export async function POST(request: NextRequest) {
     response.headers.set("Set-Cookie", JwtService.createAuthCookie(token));
 
     return response;
-  } catch {
-    // Do not echo internal error details to the client.
+  } catch (err) {
+    // Do not echo internal error details to the client; log them server-side.
+    console.error("[TelcoQualify] login failure:", err);
     return NextResponse.json(
       { error: "Authentication error" },
       { status: 500 }

@@ -15,11 +15,11 @@ import { BomItem, CaseLifecycleState } from "@/core/domain/types";
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const guard = ApiGuard.verifyAccess(request, "bom:edit");
+  const guard = await ApiGuard.verifyAccess(request, "bom:edit");
   if (guard instanceof NextResponse) return guard;
   const user = guard.user;
 
-  const currentCase = DatabaseRepository.getCaseById(id);
+  const currentCase = await DatabaseRepository.getCaseById(id);
   if (!currentCase || !ApiGuard.canAccessCase(user, currentCase)) {
     return ApiGuard.notFound("Case");
   }
@@ -60,12 +60,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const previousState = currentCase.lifecycleState;
-  const updatedCase = DatabaseRepository.saveCase(
+  const updatedCase = await DatabaseRepository.saveCase(
     { ...currentCase, bomItems: autoBom, lifecycleState: nextState },
     user
   );
 
-  AuditService.logEvent({
+  await AuditService.logEvent({
     caseId: updatedCase.id,
     caseNumber: updatedCase.caseNumber,
     actorId: user.id,
