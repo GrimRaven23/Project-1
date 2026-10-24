@@ -88,10 +88,56 @@ Priority key: **P0** login/security/data-loss/build · **P1** RBAC/customers/DB 
   (a) orphaned server served dead chunks → "broken login"; (b) `npm run build`
   during a live `npm run dev` clobbered `.next` →
   `Cannot find module './chunks/vendor-chunks/next.js'`.
+  **Third instance (2026-10-24, E2E):** on a cold dev compile the HTML is
+  served before the chunks finish; a click on "Se Connecter" in that window
+  performs a native `GET /login?` form submit (no JS handler). The E2E helper
+  now waits for a client-rendered marker (`e2e/helpers.ts`), but a human can
+  hit the same race on first page load.
 - **Fix direction:** single-instance guard (lockfile or preflight port check),
   separate `distDir` for builds, or a documented stop-first workflow +
   DX warning in `npm run dev`.
-- **Status:** **OPEN** — documented in audit §6.
+- **Status:** **OPEN** — three verified instances; documented in audit §6.
+
+## REM-OH-006 — Expert triage queue was a dead end (unassigned requests) — P1
+
+- **Issue (found by the new E2E journey, not by unit tests):**
+  `ApiGuard.canAccessCase` widened case visibility to specialists only when
+  they were **already named** as `assignedExpertUserId` on a request. But
+  `/api/experts` shows specialists every OPEN request in a domain they are
+  qualified in **before any assignment**. Result: a freshly created escalation
+  was visible in the queue, yet every case read and the response PUT returned
+  404 `Case not found` (verified live: expert saw 0 cases, `PUT → 404`). The
+  first specialist to ever receive a new escalation could never answer it.
+  The seed data hid this because its single seeded request is already
+  `IN_PROGRESS` with an assigned expert.
+- **Fix:** `canAccessCase` additionally grants specialists access when the
+  case carries an **unassigned** request whose `domain` passes
+  `RbacGuard.canAccessDomainExpertise(role, domain)` — the exact predicate the
+  queue already uses, so visibility and actionability cannot diverge. The
+  grant stays gated on `expert_requests:respond`, so commercial agents gain
+  nothing; a telephony specialist still cannot open a firewall case.
+- **Files:** `src/core/security/api-guard.ts`, regression test in
+  `api-guard.test.ts` ("grants a specialist access to an UNASSIGNED request
+  in their qualified domain": positive for matching domain, negative for a
+  foreign domain and for a commercial agent).
+- **Verification (executed):** expert now lists 2 cases (was 0); expert PUT →
+  200 `COMPLETED`; commercial GET contains the client-safe recommendation and
+  does **not** contain the internal-notes sentinel.
+- **Status:** **FIXED** — commit `76eb098`.
+
+## REM-OH-007 — F-TEST-01: zero E2E coverage — P1
+
+- **Issue:** no Playwright dependency, no specs; the four required journeys
+  (login, customer, case, expert flow) plus local email were unproven.
+- **Fix:** `playwright.config.ts` (serial, workers=1; reuses the local :3000
+  server, starts its own under CI) + `e2e/` journeys:
+  `login.spec.ts` (5), `customer.spec.ts` (3), `case.spec.ts` (3),
+  `expert-flow.spec.ts` (4), `email.spec.ts` (1, Mailpit). Harness details:
+  hydration wait (see REM-OH-004), `vitest.config.ts` scoping so vitest stops
+  collecting `e2e/*.spec.ts`, `test:e2e` scripts, CI job with a Mailpit
+  service container (the email journey runs in CI rather than skipping).
+- **Verification (executed):** `npx playwright test` → **16/16 passed**.
+- **Status:** **FIXED** — commit `76eb098`.
 
 ## REM-OH-005 — Decorative notification Bell (fake counter) — P3 (open)
 
@@ -103,15 +149,17 @@ Priority key: **P0** login/security/data-loss/build · **P1** RBAC/customers/DB 
 
 ---
 
-## Verified gate state (as of REM-OH-003)
+## Verified gate state (as of REM-OH-007)
 
 | Gate | Result |
 |---|---|
 | `tsc --noEmit` | 0 errors |
 | `eslint --max-warnings=0` | 0 warnings |
-| Vitest | 52/52 (6 files) |
+| Vitest | 53/53 (7 files, incl. persistence + notifier + IDOR) |
 | Custom business-rule harness | 26/26 |
+| Playwright E2E | **16/16** (login, customer, case, expert flow, email) |
 | `next build` | exit 0 |
 | Live login | 200 (browser + API) |
 | Live restart persistence | probe survived |
-| Live local email | 2 messages in Mailpit |
+| Live local email | messages in Mailpit (manual + E2E) |
+| Expert confidentiality | internal notes hidden from commercial (UI + API) |

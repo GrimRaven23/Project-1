@@ -25,7 +25,15 @@ Evidence lines prefixed `VERIFIED` were executed during this audit. Evidence pre
 
 ## 1. Executive summary of findings
 
-Three findings dominate this audit:
+> **Update 2026-10-24 (post-remediation):** findings 1 and 2 below are
+> **FIXED and verified** — SQL persistence (REM-OH-001, commit `8bf5b4c`) and
+> the email/notification subsystem (REM-OH-003, commit `f2baf8b`). E2E coverage
+> (finding under §6 F-TEST-01) is now 16 green journeys (commit `76eb098`),
+> which also surfaced and fixed a P1 workflow defect (F-WF-01, expert triage
+> dead-end). Findings are kept below in their Phase-0 wording as the audit
+> record. Current ratings: see §2; current verdict: §7.
+
+Three findings dominated this audit:
 
 1. **Storage is in-memory only.** `src/core/storage/database.ts` contains zero filesystem or database calls; no `pg`/`prisma`/`sqlite`/`redis` package exists in `package.json`. The `docker-compose.yml` Postgres 16 and Redis 7 services are declared but **unused by the application**. Every customer, case, expert request and audit entry is lost on process restart. This alone blocks any production verdict.
 2. **Email has no implementation at all.** No `nodemailer`, no SMTP client, no mail templates, no notification abstraction anywhere in the repo (`grep SMTP|nodemailer|sendMail|transporter|MAIL_` → 0 matches). The known "broken localhost email" is not a misconfiguration — the feature does not exist.
@@ -70,11 +78,11 @@ Three findings dominate this audit:
 | 31 | Search / filtering | PARTIAL | Client-side search inputs present; server-side search unverified |
 | 32 | Audit logging | PASS | Customer create audit-logged; viewer correctly 403-gated for Commercial (VERIFIED) |
 | 33 | Localization (FR/EN) | PARTIAL | `en.ts`/`fr.ts` present; per-string coverage not audited → coverage UNKNOWN |
-| 34 | Accessibility | PARTIAL | Login page has labels/semantic roles in a11y tree (VERIFIED); no automated a11y scan run |
+| 34 | Accessibility | **PARTIAL → verified gaps** | Login a11y tree OK (VERIFIED); but `<label>` elements are not associated with their inputs (`getByLabel` cannot resolve them), the custom `TabsTrigger` renders a plain `<button>` with no `role="tab"`/`aria-selected`, and the `Modal` has no `role="dialog"`/`aria-modal` (all VERIFIED via E2E selector attempts 2026-10-24). No automated a11y scan run. |
 | 35 | Responsiveness | UNKNOWN | Not exercised across viewports this pass |
 | 36 | Performance | UNKNOWN | No measurement harness; no bundle/API budget |
-| 37 | Testing | PARTIAL | 4 Vitest files + custom runner (VERIFIED present); **zero E2E tests** |
-| 38 | E2E | **MISSING** | No Playwright dependency, no spec files |
+| 37 | Testing | PASS | 7 Vitest files 53/53 + custom runner 26/26 (VERIFIED this pass) |
+| 38 | E2E | **PASS** | Playwright installed; **16/16 journeys green** (login, customer, case, expert flow incl. restricted-note confidentiality, local email via Mailpit) — VERIFIED 2026-10-24 |
 | 39 | Dependencies | PASS | PRIOR: `audit-gate` PASS, postcss advisory eliminated via override, zod 4.6.7 |
 | 40 | CI | PASS | PRIOR: Quality Gate, Security & SAST, Daily Audit all green; Docker build job added |
 | 41 | CI fail-closed behavior | PARTIAL | Config is fail-closed (PRIOR); "CI actually detects failures" not re-tested this pass |
@@ -169,7 +177,9 @@ Known minor waste: the dashboard fires `GET /api/experts` even for roles that al
 | F-DX-01 | Developer experience | **P1 / HIGH** | `next dev` port-fallback + shared `.next` silently breaks client JS (root-caused login failure). **Second instance confirmed 2026-10-24:** running `npm run build` while `npm run dev` was live overwrote `.next` and crashed the dev server with `Cannot find module './chunks/vendor-chunks/next.js'`. Fix requires: single-start guard + build/dev separation (separate `distDir` or documented stop-first workflow). |
 | F-OPS-01 | Observability | **P2 / MEDIUM** | No `/health/ready`, no metrics, no request/correlation IDs, no structured-logger audit of API errors. |
 | F-SEC-01 | Security headers | **P2 / MEDIUM** | No Content-Security-Policy; no HSTS (deployment-dependent, must be verified behind TLS). |
-| F-TEST-01 | Testing | **P1 / HIGH** | Zero E2E coverage; the four required E2E journeys (login, customer, case, expert flow) do not exist. |
+| F-TEST-01 | Testing | ~~P1 / HIGH~~ **CLOSED** | ~~Zero E2E coverage.~~ Five Playwright journeys (16 tests) now green incl. the four required journeys + local email. Commit `76eb098`. |
+| F-WF-01 | Workflow | **P1 / HIGH** → **FIXED** | Expert triage queue was a dead end: specialists saw unassigned OPEN requests in `/api/experts` but every case read/respond 404'd because `canAccessCase` required an existing assignment. Found by E2E, fixed in `76eb098` (see REM-OH-006). |
+| F-A11Y-02 | Accessibility | **P3 / LOW** | Form labels lack `htmlFor`/`id` association; custom Tabs have no `role="tab"`/`aria-selected`; Modal lacks `role="dialog"`/`aria-modal` (VERIFIED via E2E selector failures). |
 | F-TEST-02 | Testing | **P2 / MEDIUM** | No automated IDOR/privilege-escalation test suite despite server-side guards existing. |
 | F-UX-01 | Frontend | **P3 / LOW** | Dashboard requests a route it is not permitted to read (guaranteed 403 noise). |
 | F-UX-03 | Frontend | **P3 / LOW** | Navbar notification Bell is decorative: hardcoded `animate-ping` dots with no backing data — a fake counter (violates "no fake metrics"). |
@@ -182,17 +192,29 @@ Known minor waste: the dashboard fires `GET /api/experts` even for roles that al
 
 ## 7. Production readiness verdict (current state)
 
-**NOT READY.**
+**NOT READY** — but the original five blockers have moved: persistence (P0),
+email (P1), and E2E (P1) are **closed and verified** (see
+`OVERHAUL-REMEDIATION-LOG.md` REM-OH-001/003/006/007). The E2E journeys also
+caught and fixed a P1 workflow defect (expert triage dead-end).
 
-Blockers, in priority order:
+Remaining blockers before an INTERNAL TEST READY verdict:
 
-1. **No persistence** — the system cannot be a system of record; every restart loses all customer/case data. (P0)
-2. **No email/notifications** — a core required workflow does not exist. (P1)
-3. **No E2E tests** — the required acceptance flows are unproven end-to-end. (P1)
-4. **No readiness probe / observability** — cannot be operated. (P2)
-5. **DX defect F-DX-01** — a fresh developer can hit an apparently broken login that is really a stale-server artifact. (P1)
+1. **F-DX-01** — dev-server shared-state hazards (three verified instances;
+   a fresh developer can still hit a silently broken app or a misleading
+   "broken login"). (P1)
+2. **F-OPS-01** — no `/health/ready` probe; cannot be operated. (P2)
+3. **F-SEC-01** — no CSP, no HSTS. (P2)
+4. **Information completeness** — product/catalog data is demo-only and
+   unversioned (F-CAT-01); customer/case workspace completeness (F-UX-02) not
+   yet audited against the presales checklist. (P2)
 
-What is genuinely solid and must be preserved: server-side `ApiGuard` + RBAC with verified 401/403 behavior, HttpOnly-cookie sessions, duplicate detection, mass-assignment-safe create, audit logging, green CI with fail-closed gates, non-root multi-stage Docker, dependency audit gate, SemVer release with SBOM, and a working FR/EN i18n foundation.
+What is genuinely solid and must be preserved: server-side `ApiGuard` + RBAC
+with verified 401/403 behavior (including restricted expert notes never
+reaching commercial roles in UI **or** API — E2E-proven), HttpOnly-cookie
+sessions, DB-level duplicate/concurrency protection, append-only audit log,
+data surviving process restarts, local email via Mailpit, 16 green E2E
+journeys, green CI with fail-closed gates, non-root multi-stage Docker,
+dependency audit gate, SemVer release with SBOM, and FR/EN i18n.
 
 ---
 
