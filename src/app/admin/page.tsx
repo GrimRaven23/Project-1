@@ -1,14 +1,66 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { ROLE_PERMISSIONS } from "@/core/security/rbac";
-import { SEED_USERS } from "@/core/storage/seed-data";
 import { UserRole } from "@/core/domain/types";
 import { useI18n } from "@/lib/i18n/context";
-import { Settings, Shield, Users, Check, Lock } from "lucide-react";
+import { useAuth } from "@/lib/auth/auth-context";
+import { Settings, Shield, Users, Check, Lock, AlertCircle, Loader2 } from "lucide-react";
+
+/** Non-secret fields of a platform account, as served by /api/admin/users. */
+interface DirectoryUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  department: string;
+  isActive: boolean;
+}
 
 export default function AdminPage() {
   const { t } = useI18n();
+  const { hasPermission } = useAuth();
+
+  // F-SEC-02: this page used to `import { SEED_USERS }`, which bundled the
+  // demo password hash and every seeded identity into client JS and rendered
+  // a static list instead of real accounts. The directory now comes from the
+  // RBAC-protected /api/admin/users endpoint, and is only requested when the
+  // session holds admin:manage_users (no guaranteed-403 fetch).
+  const canManageUsers = hasPermission("admin:manage_users");
+  const [directory, setDirectory] = useState<DirectoryUser[] | null>(null);
+  const [directoryState, setDirectoryState] = useState<"loading" | "ready" | "error" | "denied">(
+    "loading"
+  );
+
+  useEffect(() => {
+    if (!canManageUsers) {
+      setDirectoryState("denied");
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/users", { credentials: "same-origin" });
+        if (cancelled) return;
+        if (res.status === 403) {
+          setDirectoryState("denied");
+          return;
+        }
+        if (!res.ok) {
+          setDirectoryState("error");
+          return;
+        }
+        const body = await res.json();
+        setDirectory(body.data ?? []);
+        setDirectoryState("ready");
+      } catch {
+        if (!cancelled) setDirectoryState("error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [canManageUsers]);
 
   const roles: UserRole[] = [
     "SUPER_ADMIN",
@@ -48,28 +100,70 @@ export default function AdminPage() {
         </p>
       </div>
 
-      {/* User Directory */}
+      {/* User Directory — live data from /api/admin/users (RBAC-enforced) */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-4">
         <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-          <Users className="w-4 h-4 text-blue-600" /> Enterprise User Directory ({SEED_USERS.length})
+          <Users className="w-4 h-4 text-blue-600" /> Enterprise User Directory
+          {directoryState === "ready" && directory && (
+            <span className="text-slate-400 font-normal">({directory.length})</span>
+          )}
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {SEED_USERS.map((u) => (
-            <div
-              key={u.id}
-              className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-1.5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{u.name}</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                  {u.role}
-                </span>
+
+        {directoryState === "loading" && (
+          <div className="py-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading accounts...
+          </div>
+        )}
+
+        {directoryState === "denied" && (
+          <div className="py-8 text-center space-y-1.5">
+            <Lock className="w-4 h-4 mx-auto text-slate-300" aria-hidden="true" />
+            <p className="text-xs text-slate-400">
+              The user directory requires the <code>admin:manage_users</code> permission
+              (Super Admin / Platform Admin).
+            </p>
+          </div>
+        )}
+
+        {directoryState === "error" && (
+          <div
+            role="alert"
+            className="py-8 text-center text-xs text-rose-600 dark:text-rose-400 flex items-center justify-center gap-2"
+          >
+            <AlertCircle className="w-3.5 h-3.5" /> Could not load the account directory. Please retry.
+          </div>
+        )}
+
+        {directoryState === "ready" && (directory?.length ?? 0) === 0 && (
+          <div className="py-8 text-center text-xs text-slate-400">No accounts found.</div>
+        )}
+
+        {directoryState === "ready" && directory && directory.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {directory.map((u) => (
+              <div
+                key={u.id}
+                className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{u.name}</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 shrink-0">
+                    {u.role}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500">{u.email}</p>
+                <div className="flex items-center justify-between">
+                  <p className="text-[10px] text-slate-400 font-semibold">{u.department}</p>
+                  {!u.isActive && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                      INACTIVE
+                    </span>
+                  )}
+                </div>
               </div>
-              <p className="text-[11px] text-slate-500">{u.email}</p>
-              <p className="text-[10px] text-slate-400 font-semibold">{u.department}</p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* RBAC Matrix */}
