@@ -222,20 +222,153 @@ Priority key: **P0** login/security/data-loss/build · **P1** RBAC/customers/DB 
 
 ---
 
-## Verified gate state (as of REM-OH-010)
+## REM-OH-011 — F-SEC-02: admin page bundled seed credentials — P2
+
+- **Issue:** `src/app/admin/page.tsx` was a client component importing
+  `SEED_USERS` directly from `seed-data.ts`, which pulled the demo bcrypt
+  hash (`DEMO_PASSWORD_HASH`) and every seeded identity into the browser
+  bundle, and rendered a **static seed list** instead of the real accounts
+  in the database (a screen that lied about what it showed).
+- **Fix:** new `GET /api/admin/users` — server-enforced
+  `admin:manage_users` (Super Admin / Platform Admin), returning only
+  non-secret fields (`id, name, email, role, department, isActive`);
+  password hashes never leave the server. The page now fetches it only when
+  the session holds the permission (no guaranteed-403 fetch) and renders
+  loading / denied / error / empty states.
+- **Verification (executed):** live probes — commercial → **403**,
+  anonymous → **401**, `admin.demo@example.test` → **200** with 7 accounts
+  and no `passwordHash`/bcrypt material in the payload; ripgrep proves no
+  `"use client"` file imports `seed-data`; no `$2[aby]$` hash and no
+  `SEED_USERS`/`DEMO_PASSWORD_HASH` string in any `.next/static` chunk;
+  tsc=0, lint=0, vitest 59/59, custom 26/26.
+- **Status:** **FIXED** — commit `a1b1262`.
+
+---
+
+## REM-OH-012 — F-TEST-03: IDOR tests read the shared dev database — P2
+
+- **Issue:** `src/core/security/api-guard.test.ts` never pinned
+  `TELCO_PG_DATA_DIR`, so its store-consulting assertions
+  (`canAccessCustomer` → `getCases`) read the **live** `.data/pglite` — the
+  running dev server's store. The suite therefore passed on a fresh
+  database (58/58) and turned red once E2E runs had raised NETWORK_SDWAN
+  escalations on the seed customer's cases, which legitimately grant
+  specialists customer access through the REM-OH-006 predicate. Two
+  processes could also hold one PGlite directory.
+- **Fix:** pin `TELCO_PG_DATA_DIR=""` (in-memory, virgin, auto-seeded per
+  run) and load the storage layer via dynamic `await import()`, mirroring
+  `persistence.test.ts`. Replaced the history-dependent assertion with a
+  **deterministic store-backed fixture**: save a customer, save a case with
+  an unassigned NETWORK_SDWAN request, then assert the positive (network
+  specialist reaches the customer behind the case) and the negatives
+  (commercial without ownership, specialist from a wrong domain). This is
+  now the only coverage of `canAccessCustomer`'s store-consulting path —
+  previously it was exercised solely by shared-state accident.
+- **Verification (executed):** full suite **59/59 with no env pin** (worst
+  case, live store present), api-guard alone 18→19 tests green, tsc=0,
+  lint=0, custom 26/26.
+- **Status:** **FIXED** — commit `84a7de2`.
+
+---
+
+## REM-OH-013 — F-DOC-01: stale README/architecture claims + compose mail gap — P2
+
+- **Issue:** documentation drifted from the remediated reality: README still
+  claimed an "in-memory repository" and "Postgres not yet wired" (both false
+  since `8bf5b4c`), the ARCHITECTURE diagram advertised a "Redis Cache &
+  Job Queue" and "Encrypted Object Storage" that do not exist, compose
+  passed `STORAGE_PROVIDER`/`STORAGE_LOCAL_PATH` vars the app never reads,
+  and — the functional half — **compose passed no SMTP vars at all** while
+  its own comment promised "the app relays to this (SMTP_HOST=mailpit)",
+  so production-mode notifications would fail mail validation on first use.
+- **Fix:** README Option-C section, service table, tree comment and Known
+  Limitations item 1 rewritten to the true state (SQL persistence, Postgres
+  wired, Redis explicitly "reserved", Mailpit row added); ARCHITECTURE
+  diagram relabelled (`PostgreSQL 16 (prod) / PGlite (dev)`, reserved Redis,
+  metadata-only documents); compose app service now passes
+  `SMTP_HOST/SMTP_PORT/SMTP_FROM` (defaults: bundled Mailpit) + `APP_URL`,
+  with optional relay overrides documented in `docker-compose.env.example`;
+  phantom `STORAGE_*` vars removed (uploads volume kept and labelled
+  "reserved" — document storage is metadata-only today).
+- **Verification:** static/config only — **no Docker CLI exists in this
+  environment**, so `docker compose up` was not executed; the SMTP
+  defaults match the unit-tested `resolveMailConfig` contract
+  (`notifier.test.ts` asserts production requires `SMTP_HOST`+`SMTP_FROM`).
+- **Status:** **FIXED (config-verified only; compose execution unverified)**.
+
+---
+
+## REM-OH-014 — Dev PGlite store corrupted by hard process kill — P1 (recovered)
+
+- **Issue:** during the final build gate the dev server was stopped with
+  `Stop-Process -Force` (a hard kill, no graceful shutdown) while PGlite
+  held its data directory open. The store under `.data/pglite` was left
+  with a stale `postmaster.pid` and an inconsistent WAL/data state:
+  `PGlite.create(dataDir)` failed on **every** request with
+  `RuntimeError: Aborted()`, so all DB-backed routes 500'd
+  (`/api/dev/personas`, `/api/auth/login`, `/api/health/ready` → 503) and
+  the E2E run collapsed (10 failed / 3 passed / 3 not run). Reproduced
+  **independently** with a standalone `PGlite.create('.data/pglite')`
+  script → same abort, proving the directory (not the server process)
+  was the fault. This is an **operational incident**, not an application
+  defect: the same kill pattern had also been used earlier, and a
+  concurrent-vitest-before-F-TEST-03-fix (api-guard tests opening the
+  shared directory) may have contributed to the initial inconsistency.
+- **Recovery (executed):**
+  1. killed the dev process tree and confirmed port 3000 free;
+  2. **preserved** the damaged store as `.data/pglite.corrupt-20261103`
+     (kept for forensics; safe to delete once no longer needed);
+  3. removed the stale `postmaster.pid` first (no-op — data itself was
+     inconsistent), then started a fresh dev server with **no**
+     `.data/pglite` → the connection layer recreated the directory,
+     applied migrations (`1 applied` in `/api/health/ready`) and
+     auto-reseeded the 7 demo personas;
+  4. verified recovery live: personas **200**, ready **200** (db +
+     migrations ok), commercial login **200**, admin directory **7
+     accounts**, Mailpit **200**;
+  5. re-ran the full E2E suite: **16/16**, then **16/16 again**
+     (consecutive run — stability confirmed; the first post-recovery run
+     was 14/16 with both failures in `case.spec.ts` on the cold dev
+     server, and `case.spec.ts` passed 3/3 in isolation immediately
+     after).
+- **Contributing fixes already in place (no code change needed):**
+  F-TEST-03 (`84a7de2`) already removed the other opener of the shared
+  directory (tests now pin `TELCO_PG_DATA_DIR=""`), so a test run can no
+  longer hold the dev store's directory — the remaining trigger is
+  force-killing the dev server mid-write.
+- **Residual / prevention:** **do not `Stop-Process -Force` the dev
+  server** — terminate it gracefully (Ctrl+C / closing the shell) so
+  PGlite can checkpoint and close cleanly. If the store aborts again,
+  the recovery procedure above is the documented fix. A production
+  PostgreSQL backend (required in production by design) is immune to
+  this WASM/SQLite-style single-directory hazard. Note also the benign
+  dev-log warning `Should not import the named export 'version'` from
+  `api/health/liveness/route.ts` (package.json default-export shape) —
+  cosmetic, does not affect the 200 response.
+- **Status:** **RECOVERED** — root cause environmental (hard kill),
+  recovery executed and verified, E2E restored to 16/16 ×2.
+
+---
+
+## Verified gate state (as of REM-OH-014 — final)
 
 | Gate | Result |
 |---|---|
 | `tsc --noEmit` | 0 errors |
 | `eslint --max-warnings=0` | 0 warnings |
-| Vitest | 53/53 (6 files, incl. persistence + notifier + IDOR) |
+| Vitest | **65/65** (8 files: persistence, notifier, IDOR incl. store-backed fixture, RBAC, state machine, qualification, completeness, **jwt security contract**) |
 | Custom business-rule harness | 26/26 |
-| Playwright E2E | **16/16** (login, customer, case, expert flow, email); 8/8 re-run under CSP |
-| `next build` | exit 0 (guard pass-through verified with ports free) |
-| Live login | 200 (browser + API) |
+| Playwright E2E | **16/16 — twice consecutively** after store recovery (login, customer, case, expert flow, email); 8/8 previously re-run under CSP |
+| `next build` | exit 0 (clean `.next`, ports free); production `.next/static` secret scan clean |
+| Live login | 200 (browser + API); rate-limit probe `401×5 → 429`, legit login 200 after |
 | Live restart persistence | probe survived |
 | Live local email | messages in Mailpit (manual + E2E) |
 | Expert confidentiality | internal notes hidden from commercial (UI + API) |
 | Security headers | CSP present on live responses; HSTS production-only (as designed) |
 | Health probes | `/api/health/ready` 200 (db+migrations), liveness version from package.json |
 | dev-guard | refuses `dev`/`build` while ports busy (both refusals executed) |
+| Admin directory RBAC | live: commercial 403 / anon 401 / admin 200, zero hash material in payload |
+| Client-bundle secret scan | no bcrypt hash / seed constants / demo password in `.next/static`; no client `seed-data` import |
+| Case completeness | live render `25% · 2/8 sections`; save round-trip stores computed value (0 → 25) |
+| JWT security contract | `jwt.test.ts` executes prod fail-loud (missing/short secret → throw), tamper rejection, cookie flags |
+| Store recovery (REM-OH-014) | corrupt dir preserved, fresh store auto-reseeded, E2E restored 16/16 ×2 |

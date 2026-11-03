@@ -261,10 +261,11 @@ docker run -p 3000:3000 \
 
 ### Option C: Docker Compose
 
-Compose starts the app **plus Postgres and Redis services**. Note that the
-application currently uses an **in-memory repository** and does *not* connect
-to Postgres/Redis yet — those services are provisioned for the future
-persistent-datastore milestone (see [Known Limitations](#-known-limitations)).
+Compose starts the app **plus Postgres, Redis and Mailpit services**. The
+application connects to Postgres through `DATABASE_URL` (required — compose
+fails fast when it is missing) and relates to Mailpit for local email.
+Redis is provisioned but **not yet wired into the app** (reserved for shared
+rate-limiting before multi-instance scaling).
 
 Secrets are **not committed**: compose reads them from
 `docker/docker-compose.env` (gitignored) and fails fast if they are missing.
@@ -289,8 +290,9 @@ docker compose -f docker/docker-compose.yml down
 | Service | Port | Description |
 |---------|------|-------------|
 | `telcoqualify-app` | 3000 | Next.js application |
-| `telcoqualify-db` | 5432 *(loopback only)* | PostgreSQL 16 — reserved; not yet wired into the app |
+| `telcoqualify-db` | 5432 *(loopback only)* | PostgreSQL 16 — wired into the app via `DATABASE_URL` |
 | `telcoqualify-redis` | 6379 *(loopback only)* | Redis 7 — reserved; not yet wired into the app |
+| `telcoqualify-mailpit` | 1025 / 8025 *(loopback only)* | Local SMTP catcher — app mail lands in the web UI at http://localhost:8025 |
 
 ---
 
@@ -421,7 +423,7 @@ telcoqualify-enterprise/
 │       └── release.yml             # Production release + SBOM generation
 ├── docker/
 │   ├── Dockerfile                  # Multi-stage production container
-│   ├── docker-compose.yml          # app + reserved Postgres/Redis services (env-driven secrets)
+│   ├── docker-compose.yml          # app + Postgres + reserved Redis + Mailpit (env-driven secrets)
 │   └── docker-compose.env.example  # Template for gitignored docker-compose.env
 ├── docs/
 │   ├── ARCHITECTURE.md             # System design & component diagram
@@ -544,11 +546,12 @@ See [docs/RBAC.md](docs/RBAC.md) for the complete permission matrix.
 Verified during the 2026-10 inherited-state audit (details in
 [docs/audits/](docs/audits/)):
 
-1. **No persistent datastore.** All state (users, customers, cases, audit
-   trail, uploads index) lives in an in-memory repository seeded per process.
-   A restart wipes changes; audit history is not durable; running multiple
-   instances produces divergent data. Compose ships Postgres/Redis services,
-   but the application does not connect to them yet.
+1. **Local development uses an embedded database.** Development runs on
+   file-backed PGlite under `.data/pglite` (real Postgres semantics; data
+   survives restarts) — backups and retention for that local file are the
+   developer's responsibility. Production refuses to start without an
+   external `DATABASE_URL` (fail-closed), and Compose ships a PostgreSQL 16
+   service wired through it.
 2. **Login brute-force protection is per-process.** The failure window lives
    in process memory — it resets on restart and is not shared across
    instances. Put a shared limiter (edge/Redis) in front of it before scaling

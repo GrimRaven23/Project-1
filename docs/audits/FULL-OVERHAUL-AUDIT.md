@@ -167,54 +167,81 @@ Known minor waste: the dashboard fires `GET /api/experts` even for roles that al
 
 ---
 
-## 6. Findings register (pre-remediation)
+## 6. Findings register (pre-remediation) — re-audited status column added
 
-| ID | Area | Severity | Summary |
-|---|---|---|---|
-| F-DB-01 | Persistence | **P0 / CRITICAL** | All data in process memory; lost on restart; no DB driver in dependencies. |
-| F-DB-02 | Infrastructure | **P1 / HIGH** | `docker-compose.yml` advertises Postgres+Redis the app never connects to — misleading contract for every future developer. |
-| F-MAIL-01 | Email | **P1 / HIGH** | No mail subsystem of any kind; no notification abstraction. |
-| F-DX-01 | Developer experience | **P1 / HIGH** | `next dev` port-fallback + shared `.next` silently breaks client JS (root-caused login failure). **Second instance confirmed 2026-10-24:** running `npm run build` while `npm run dev` was live overwrote `.next` and crashed the dev server with `Cannot find module './chunks/vendor-chunks/next.js'`. Fix requires: single-start guard + build/dev separation (separate `distDir` or documented stop-first workflow). |
-| F-OPS-01 | Observability | **P2 / MEDIUM** | No `/health/ready`, no metrics, no request/correlation IDs, no structured-logger audit of API errors. |
-| F-SEC-01 | Security headers | **P2 / MEDIUM** | No Content-Security-Policy; no HSTS (deployment-dependent, must be verified behind TLS). |
-| F-TEST-01 | Testing | ~~P1 / HIGH~~ **CLOSED** | ~~Zero E2E coverage.~~ Five Playwright journeys (16 tests) now green incl. the four required journeys + local email. Commit `76eb098`. |
-| F-WF-01 | Workflow | **P1 / HIGH** → **FIXED** | Expert triage queue was a dead end: specialists saw unassigned OPEN requests in `/api/experts` but every case read/respond 404'd because `canAccessCase` required an existing assignment. Found by E2E, fixed in `76eb098` (see REM-OH-006). |
-| F-A11Y-02 | Accessibility | **P3 / LOW** | Form labels lack `htmlFor`/`id` association; custom Tabs have no `role="tab"`/`aria-selected`; Modal lacks `role="dialog"`/`aria-modal` (VERIFIED via E2E selector failures). |
-| F-TEST-02 | Testing | **P2 / MEDIUM** | No automated IDOR/privilege-escalation test suite despite server-side guards existing. |
-| F-UX-01 | Frontend | **P3 / LOW** | Dashboard requests a route it is not permitted to read (guaranteed 403 noise). |
-| F-UX-03 | Frontend | **P3 / LOW** | Navbar notification Bell is decorative: hardcoded `animate-ping` dots with no backing data — a fake counter (violates "no fake metrics"). |
-| F-UX-02 | Information completeness | **P2 / MEDIUM** | Case/customer pages' information completeness not yet audited against the "7 questions" checklist (§23 of master prompt). |
-| F-I18N-01 | Localization | **P3 / LOW** | FR/EN resources exist but full-string coverage is unverified (UNKNOWN). |
-| F-CAT-01 | Catalog | **P2 / MEDIUM** | No catalog versioning → historical cases could lose context when products change. |
-| unknown | Documents, BOM/offer, questionnaires, equipment, search, admin flows, responsiveness, performance | — | Not exercised in Phase 0; carried into Phase 1 audit as **UNKNOWN**. |
+| ID | Area | Severity | Summary | Status (re-audit) |
+|---|---|---|---|---|
+| F-DB-01 | Persistence | **P0 / CRITICAL** | All data in process memory; lost on restart; no DB driver in dependencies. | **FIXED** — SQL persistence (`pg` when `DATABASE_URL` set, file-backed PGlite otherwise); live restart-survival probe; duplicate-VAT 409; FK + optimistic-lock tests (`8bf5b4c`). |
+| F-DB-02 | Infrastructure | **P1 / HIGH** | `docker-compose.yml` advertises Postgres+Redis the app never connects to — misleading contract for every future developer. | **PARTIAL** — Postgres is now genuinely wired (`DATABASE_URL` required + health-gated), compose secrets are env-driven, Mailpit added, phantom `STORAGE_*` vars removed, README truth pass. Residual: Redis is still a `depends_on` service the app never uses (now explicitly labelled "reserved" in README). Compose path is **config-verified only** — no Docker CLI in this environment. |
+| F-MAIL-01 | Email | **P1 / HIGH** | No mail subsystem of any kind; no notification abstraction. | **FIXED** — `notify(user, event)` abstraction + nodemailer channel; Mailpit local catcher live-verified (UTF-8 clean) and E2E-tested; production SMTP validation unit-tested; compose now passes SMTP defaults to the bundled catcher (`f2baf8b` + this pass). |
+| F-DX-01 | Developer experience | **P1 / HIGH** | `next dev` port-fallback + shared `.next` silently breaks client JS (root-caused login failure). **Second instance confirmed 2026-10-24:** running `npm run build` while `npm run dev` was live overwrote `.next` and crashed the dev server with `Cannot find module './chunks/vendor-chunks/next.js'`. Fix requires: single-start guard + build/dev separation (separate `distDir` or documented stop-first workflow). | **MITIGATED** — `scripts/dev-guard.mjs` fail-closes both destructive paths (`dev` refuses busy ports; `build` refuses while any dev port is live); both refusals executed; `TELCO_SKIP_DEV_GUARD=1` escape hatch documented. Residual: escape-hatch users can still collide (`28f665c`, REM-OH-004). |
+| F-OPS-01 | Observability | **P2 / MEDIUM** | No `/health/ready`, no metrics, no request/correlation IDs, no structured-logger audit of API errors. | **PARTIAL** — `GET /api/health/ready` (live db + migration coverage, 503 on failure) and liveness with version from `package.json` are live-verified; **metrics, request/correlation IDs and structured API-error logging remain missing** (documented gap, `28f665c`). |
+| F-SEC-01 | Security headers | **P2 / MEDIUM** | No Content-Security-Policy; no HSTS (deployment-dependent, must be verified behind TLS). | **FIXED (prod branch config-only)** — evidence-shaped CSP live-verified on `/login` with 8/8 E2E re-run under it; production adds HSTS 1y + `upgrade-insecure-requests`; `script-src 'unsafe-inline'` for Next RSC bootstrap documented as a nonce-CSP follow-up (`28f665c`, REM-OH-009). |
+| F-TEST-01 | Testing | ~~P1 / HIGH~~ **CLOSED** | ~~Zero E2E coverage.~~ Five Playwright journeys (16 tests) now green incl. the four required journeys + local email. Commit `76eb098`. | **CLOSED** |
+| F-WF-01 | Workflow | **P1 / HIGH** → **FIXED** | Expert triage queue was a dead end: specialists saw unassigned OPEN requests in `/api/experts` but every case read/respond 404'd because `canAccessCase` required an existing assignment. Found by E2E, fixed in `76eb098` (see REM-OH-006). | **FIXED** |
+| F-A11Y-02 | Accessibility | **P3 / LOW** | Form labels lack `htmlFor`/`id` association; custom Tabs have no `role="tab"`/`aria-selected`; Modal lacks `role="dialog"`/`aria-modal` (VERIFIED via E2E selector failures). | **OPEN** — not yet remediated; tracked as WCAG 2.2 AA follow-up. |
+| F-TEST-02 | Testing | **P2 / MEDIUM** | No automated IDOR/privilege-escalation test suite despite server-side guards existing. | **PARTIAL** — record-level IDOR/permission matrix now has 19 tests (incl. a deterministic store-backed customer-access fixture, `84a7de2`); **HTTP-layer rate-limit and self-escalation tests remain thin**. |
+| F-UX-01 | Frontend | **P3 / LOW** | Dashboard requests a route it is not permitted to read (guaranteed 403 noise). | **FIXED** — fetch gated on `expert_requests:view_queue`; live log shows no `/api/experts` call for commercial sessions (`28f665c`, REM-OH-010). |
+| F-UX-03 | Frontend | **P3 / LOW** | Navbar notification Bell is decorative: hardcoded `animate-ping` dots with no backing data — a fake counter (violates "no fake metrics"). | **FIXED** — Bell removed (email is the notification channel); a real bell may return only with a real notifications endpoint (`28f665c`, REM-OH-005). |
+| F-UX-02 | Information completeness | **P2 / MEDIUM** | Case/customer pages' information completeness not yet audited against the "7 questions" checklist (§23 of master prompt). | **PARTIAL** — §24 completeness engine implemented (8 bilingual sections, percentage derived, stored column now computed on every save) with unit tests, live render (`25% · 2/8 sections`) and save round-trip (`0 → 25`) (`1027a5e`); **§23 per-screen checklist audit still open**. |
+| F-I18N-01 | Localization | **P3 / LOW** | FR/EN resources exist but full-string coverage is unverified (UNKNOWN). | **OPEN** — coverage still unverified. |
+| F-CAT-01 | Catalog | **P2 / MEDIUM** | No catalog versioning → historical cases could lose context when products change. | **OPEN** — BOM lines are JSONB snapshots (case-local history preserved) but there is no versioned catalog entity; product names are hardcoded demo strings in `qualification-engine.ts`. |
+| F-SEC-02 | Security (client bundle) | **P2 / HIGH** *(new, found during overhaul)* | Admin page imported `SEED_USERS` into the client bundle, shipping `DEMO_PASSWORD_HASH` (bcrypt) and every seeded identity as browser JavaScript, and rendered a static seed list instead of real accounts. | **FIXED** — replaced by RBAC-protected `GET /api/admin/users` (server-enforced `admin:manage_users`, no secret fields); live-verified (commercial 403 / anonymous 401 / admin 200 with zero hash material); no `seed-data` import in any client file and no bcrypt hash or seed constant in any `.next/static` chunk (`a1b1262`). |
+| F-TEST-03 | Test isolation | **P2 / MEDIUM** *(new, found during overhaul)* | `api-guard.test.ts` read the **shared live dev database** (no `TELCO_PG_DATA_DIR` pin): store-assertions passed on a fresh database and failed once E2E runs had raised NETWORK escalations on the seed customer's cases — nondeterministic suite + two processes on one PGlite dir. | **FIXED** — pinned to an in-memory virgin store (pattern mirrored from `persistence.test.ts`) + deterministic store-backed IDOR fixture replacing the history-dependent assertion; full suite 59/59 with **no** env pin (worst case) (`84a7de2`). |
+| F-DOC-01 | Documentation truth | **P2 / MEDIUM** *(new, found during overhaul)* | README still claimed "in-memory repository" and "Postgres not yet wired" after the P0/P1 fixes; ARCHITECTURE diagram advertised a "Redis Cache & Job Queue" and "Encrypted Object Storage" that do not exist; compose passed phantom `STORAGE_*` vars the app never reads, and **did not pass any SMTP vars** despite its own comment promising the app relays to Mailpit (production mail would fail on first notification). | **FIXED (compose/config verified statically; no Docker to execute)** — README service table + Known Limitations + tree comment corrected, diagram relabelled, phantom vars removed, compose now passes `SMTP_HOST/SMTP_PORT/SMTP_FROM` (defaulting to the bundled Mailpit) + `APP_URL`, env example documents relay overrides. |
+| unknown | Documents, BOM/offer, questionnaires, equipment, search, admin flows, responsiveness, performance | — | Not exercised in Phase 0; carried into Phase 1 audit as **UNKNOWN**. | **PARTIAL** — E2E now exercises customers/cases/expert flow/admin read + email; document **file** storage remains metadata-only; search/filter/sort behaviour and performance/responsiveness remain **UNKNOWN**. |
 
 ---
 
-## 7. Production readiness verdict (current state)
+## 7. Production readiness verdict (current state, post-remediation)
 
-**NOT READY** — but the original five blockers have moved: persistence (P0),
-email (P1), and E2E (P1) are **closed and verified** (see
-`OVERHAUL-REMEDIATION-LOG.md` REM-OH-001/003/006/007). The E2E journeys also
-caught and fixed a P1 workflow defect (expert triage dead-end).
+**INTERNAL TEST READY.**
 
-Remaining blockers before an INTERNAL TEST READY verdict:
+The five inherited P0/P1 blockers are **closed and executed-verified**
+(see `OVERHAUL-REMEDIATION-LOG.md` REM-OH-001…014):
 
-1. **F-DX-01** — dev-server shared-state hazards (three verified instances;
-   a fresh developer can still hit a silently broken app or a misleading
-   "broken login"). (P1)
-2. **F-OPS-01** — no `/health/ready` probe; cannot be operated. (P2)
-3. **F-SEC-01** — no CSP, no HSTS. (P2)
-4. **Information completeness** — product/catalog data is demo-only and
-   unversioned (F-CAT-01); customer/case workspace completeness (F-UX-02) not
-   yet audited against the presales checklist. (P2)
+| Blocker | State | Evidence |
+|---|---|---|
+| F-DB-01 (no persistence) | **CLOSED** | SQL persistence + restart-survival probe + `persistence.test.ts` (`8bf5b4c`) |
+| F-MAIL-01 (no email) | **CLOSED** | Mailpit live + E2E email journey (`f2baf8b`) |
+| F-TEST-01 (no E2E) | **CLOSED** | 16/16 journeys ×2 consecutive (`76eb098` + final run) |
+| F-WF-01 (expert triage dead-end) | **CLOSED** | E2E-found, guard predicate fixed (`76eb098`) |
+| F-DX-01 (dev-server shared state) | **MITIGATED** | dev-guard fail-closes `dev`/`build`; residual: escape-hatch users (`28f665c`) |
+| F-OPS-01 / F-SEC-01 (ops + headers) | **CLOSED/PARTIAL** | ready+liveness live; CSP live, HSTS prod-only (`28f665c`) |
+| F-UX-02 (completeness) | **PARTIAL** | §24 engine + live save round-trip (`1027a5e`); §23 per-screen audit open |
+| F-SEC-02 / F-TEST-03 / F-DOC-01 (found during overhaul) | **CLOSED** | `a1b1262`, `84a7de2`, REM-OH-013 |
+
+Final gate state (all executed 2026-11-03): **tsc 0 · lint 0 · vitest
+65/65 · custom 26/26 · E2E 16/16 (×2) · build exit 0** with a clean
+production bundle secret scan.
+
+**Why not STAGING READY yet** (honest blockers for the next tier):
+
+1. **CI has not seen any overhaul commit** — all commits are local and
+   unpushed; the first push must be treated as the CI acceptance run.
+2. **Docker/compose path never executed** (no Docker CLI here) — SMTP,
+   `DATABASE_URL` and `JWT_SECRET` contracts are unit/config-verified only.
+3. **No backup/restore procedure** exists or was exercised (master prompt
+   §117) — required before any production verdict.
+4. **Catalog entity + versioning missing** (F-CAT-01): BOM snapshots
+   preserve case history, but products are hardcoded demo strings.
+5. **Accessibility (F-A11Y-02) and i18n coverage (F-I18N-01)** remain
+   partial/unverified against WCAG 2.2 AA / full FR-EN coverage.
+6. **Account management write APIs missing** (req 10 — directory is
+   read-only); `TESTING.md` / `DEPLOYMENT.md` (req 102) absent.
+7. **`next start` / production HSTS+mail branch not run live** (fail-closed
+   `DATABASE_URL` requirement; no local Postgres).
 
 What is genuinely solid and must be preserved: server-side `ApiGuard` + RBAC
 with verified 401/403 behavior (including restricted expert notes never
 reaching commercial roles in UI **or** API — E2E-proven), HttpOnly-cookie
-sessions, DB-level duplicate/concurrency protection, append-only audit log,
-data surviving process restarts, local email via Mailpit, 16 green E2E
-journeys, green CI with fail-closed gates, non-root multi-stage Docker,
-dependency audit gate, SemVer release with SBOM, and FR/EN i18n.
+sessions with executed JWT fail-loud contract, brute-force limiting
+(executed 401×5→429), DB-level duplicate/concurrency protection,
+append-only audit log, data surviving process restarts, local email via
+Mailpit, 16 green E2E journeys, green CI with fail-closed gates (for
+pre-overhaul commits), non-root multi-stage Docker, dependency audit gate,
+SemVer release with SBOM, FR/EN i18n framework, and no secret material in
+any production client chunk.
 
 ---
 

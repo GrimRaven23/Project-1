@@ -22,14 +22,25 @@ services:
       - DATABASE_TYPE=${DATABASE_TYPE:-postgres}
       # Must be >=32 chars; the app hard-fails at boot otherwise.
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required - see docker-compose.env.example}
-      - STORAGE_PROVIDER=local
-      - STORAGE_LOCAL_PATH=/app/storage/uploads
+      # Mail: the app relays to the mailpit service below (its own comment
+      # promises this). Without SMTP_HOST/SMTP_FROM the production mail
+      # validation throws on the first notification, so these defaults are
+      # what make the documented Option C path actually deliver mail.
+      - SMTP_HOST=${SMTP_HOST:-mailpit}
+      - SMTP_PORT=${SMTP_PORT:-1025}
+      - SMTP_FROM=${SMTP_FROM:-noreply@telcoqualify.local}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - APP_URL=${APP_URL:-http://localhost:3000}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     volumes:
+      # Reserved for the future file-storage feature: document uploads are
+      # metadata-only today (stored on the case record), so nothing writes
+      # here yet.
       - telco_uploads:/app/storage/uploads
     networks:
       - telco_net

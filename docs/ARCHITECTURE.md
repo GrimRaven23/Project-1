@@ -41,9 +41,9 @@ graph TD
     end
 
     subgraph Persistence & Infrastructure Tier
-        DB[(PostgreSQL 16 / SQLite Engine)]
-        DocStore[(Private Encrypted Object Storage)]
-        RedisCache[(Redis Cache & Job Queue)]
+        DB[(PostgreSQL 16 (prod) / PGlite (dev))]
+        DocStore[(Document metadata in DB — file storage not wired)]
+        RedisCache[(Redis — reserved, not wired)]
     end
 
     UI --> WAF
