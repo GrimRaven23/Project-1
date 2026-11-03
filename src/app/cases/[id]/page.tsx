@@ -15,6 +15,7 @@ import { OfferView } from "@/components/offers/offer-view";
 import { CaseTimeline } from "@/components/cases/case-timeline";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/context";
+import { computeCaseCompleteness } from "@/core/case/completeness";
 import { apiGet, apiSend, ApiError } from "@/lib/api/client";
 import {
   ArrowLeft,
@@ -204,6 +205,9 @@ export default function CaseDetailPage() {
   const existingAssets = solutionCase.existingAssets || [];
   const expertRequests = solutionCase.expertRequests || [];
   const bomItems = solutionCase.bomItems || [];
+  // §24 completeness: section states computed from real case contents; the
+  // percentage shown is derived from them (never entered or trusted).
+  const completeness = computeCaseCompleteness(solutionCase);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
@@ -283,6 +287,65 @@ export default function CaseDetailPage() {
               {existingAssets.length} Assets
             </p>
           </div>
+        </div>
+
+        {/* Case completeness (master-prompt §24): section-level states with
+            specific missing information — not an arbitrary percentage. The
+            percentage is derived from the sections shown below. */}
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-slate-400 text-[11px] font-semibold uppercase tracking-wide">
+              Case Completeness
+            </p>
+            <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+              {completeness.percentage}% · {completeness.completeCount}/{completeness.totalSections} sections
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {completeness.sections.map((section) => (
+              <span
+                key={section.key}
+                title={section.detail[language]}
+                className={[
+                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold",
+                  section.status === "COMPLETE"
+                    ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400"
+                    : section.status === "EXPERT_REVIEW"
+                      ? "bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-400"
+                      : "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-500",
+                ].join(" ")}
+              >
+                <span aria-hidden="true">
+                  {section.status === "COMPLETE" ? "✓" : section.status === "EXPERT_REVIEW" ? "◆" : "!"}
+                </span>
+                {section.label[language]}
+              </span>
+            ))}
+          </div>
+          {completeness.sections.some((s) => s.status !== "COMPLETE") && (
+            <ul className="grid sm:grid-cols-2 gap-x-4 gap-y-1">
+              {completeness.sections
+                .filter((section) => section.status !== "COMPLETE")
+                .map((section) => (
+                  <li
+                    key={section.key}
+                    className={[
+                      "text-[11px] flex items-start gap-1.5",
+                      section.status === "EXPERT_REVIEW"
+                        ? "text-blue-600 dark:text-blue-400"
+                        : "text-amber-700 dark:text-amber-500",
+                    ].join(" ")}
+                  >
+                    <span className="font-bold" aria-hidden="true">
+                      {section.status === "EXPERT_REVIEW" ? "◆" : "!"}
+                    </span>
+                    <span>
+                      <strong>{section.label[language]}:</strong> {section.detail[language]}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          )}
         </div>
       </div>
 

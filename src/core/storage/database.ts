@@ -27,6 +27,7 @@ import {
 import { SEED_CUSTOMERS, SEED_CASES, SEED_USERS } from "./seed-data";
 import { AuditService } from "../audit/audit-logger";
 import { query, withTransaction } from "./connection";
+import { computeCaseCompleteness } from "../case/completeness";
 
 /**
  * Whether demo fixtures may be loaded into an empty store.
@@ -84,7 +85,7 @@ async function ensureSeeded(): Promise<void> {
       [
         sc.id, sc.caseNumber, sc.customerId, sc.title, sc.assignedCommercialId, sc.assignedCommercialName,
         JSON.stringify(sc.participatingExpertDomains), sc.lifecycleState, sc.priority, sc.classification, sc.version ?? 0,
-        sc.completenessPercentage, JSON.stringify(sc.sites ?? []), JSON.stringify(sc.existingAssets ?? []),
+        computeCaseCompleteness(sc).percentage, JSON.stringify(sc.sites ?? []), JSON.stringify(sc.existingAssets ?? []),
         sc.questionnaire ? JSON.stringify(sc.questionnaire) : null, sc.qualificationResult ? JSON.stringify(sc.qualificationResult) : null,
         JSON.stringify(sc.expertRequests ?? []), JSON.stringify(sc.bomItems ?? []), JSON.stringify(sc.offers ?? []),
         JSON.stringify(sc.documents ?? []), sc.createdAt, sc.updatedAt,
@@ -386,6 +387,12 @@ export class DatabaseRepository {
       const newVersion = (existing?.version ?? 0) + 1;
       const updatedAt = new Date().toISOString();
 
+      // completeness_percentage is a DERIVED field (finding F-UX-02: it used
+      // to store a caller-supplied constant that nothing ever computed).
+      // Recompute from the case's actual contents on every write so the
+      // stored value can never drift, be faked, or be client-controlled.
+      const completeness = computeCaseCompleteness(solutionCase);
+
       await q(
         `INSERT INTO cases (id, case_number, customer_id, title, assigned_commercial_id, assigned_commercial_name,
                             participating_expert_domains, lifecycle_state, priority, classification, version,
@@ -407,7 +414,7 @@ export class DatabaseRepository {
           solutionCase.id, solutionCase.caseNumber, solutionCase.customerId, solutionCase.title,
           solutionCase.assignedCommercialId, solutionCase.assignedCommercialName,
           JSON.stringify(solutionCase.participatingExpertDomains ?? []), solutionCase.lifecycleState,
-          solutionCase.priority, solutionCase.classification, newVersion, solutionCase.completenessPercentage,
+          solutionCase.priority, solutionCase.classification, newVersion, completeness.percentage,
           JSON.stringify(solutionCase.sites ?? []), JSON.stringify(solutionCase.existingAssets ?? []),
           solutionCase.questionnaire ? JSON.stringify(solutionCase.questionnaire) : null,
           solutionCase.qualificationResult ? JSON.stringify(solutionCase.qualificationResult) : null,

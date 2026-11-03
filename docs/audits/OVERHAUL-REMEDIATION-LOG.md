@@ -96,7 +96,13 @@ Priority key: **P0** login/security/data-loss/build · **P1** RBAC/customers/DB 
 - **Fix direction:** single-instance guard (lockfile or preflight port check),
   separate `distDir` for builds, or a documented stop-first workflow +
   DX warning in `npm run dev`.
-- **Status:** **OPEN** — three verified instances; documented in audit §6.
+- **Status:** **MITIGATED** — `scripts/dev-guard.mjs` (commit `28f665c`)
+  now fail-closes both destructive paths: `npm run dev` refuses to start when
+  a dev port is already in use (blocks the silent-fork/shared-`.next` case),
+  and `npm run build` refuses while any dev port is live (blocks the clobber
+  case). Both refusals were executed and verified; a documented
+  `TELCO_SKIP_DEV_GUARD=1` escape hatch remains for unrelated port owners.
+  Residual risk: two servers started via the escape hatch can still collide.
 
 ## REM-OH-006 — Expert triage queue was a dead end (unassigned requests) — P1
 
@@ -145,21 +151,91 @@ Priority key: **P0** login/security/data-loss/build · **P1** RBAC/customers/DB 
   data — violates "all dashboard information must come from real data".
 - **Fix direction:** real in-app notifications (table + `notify()` fan-out +
   unread badge) or remove the decoration.
-- **Status:** **OPEN** — audit §6 F-UX-03.
+- **Status:** **FIXED** — the fake Bell + ping dots were removed in commit
+  `28f665c` with a code comment explaining why (no notifications feed exists;
+  email is the notification channel). A real bell can return when a
+  notifications endpoint exists.
+
+## REM-OH-008 — F-OPS-01: no readiness probe — P2
+
+- **Issue:** only `/api/health/liveness` existed (and it hardcoded
+  `version: "1.0.0"`, which had already drifted from the SemVer source of
+  truth). Nothing answered "can this instance serve traffic?", so the app
+  could not be operated behind an orchestrator.
+- **Fix:** new `GET /api/health/ready` — live `SELECT 1` on the resolved
+  backend + migration-coverage check (`schema_migrations` vs `MIGRATIONS`),
+  per-component timings, HTTP **503** on any failure, `force-dynamic` (never
+  cached), detail limited to short non-sensitive reasons (no DSN/hostnames).
+  Liveness now reads `version` from `package.json`.
+- **Verification (executed):** live `GET /api/health/ready` →
+  `200 {"status":"ready","backend":"pglite","checks":{"database":{"ok":true},"migrations":{"ok":true,"detail":"1 applied"}}}`;
+  liveness → 200 with `version:"1.0.0"` sourced from package.json. The 503
+  branch is code-reviewed but not live-executed (forcing a DB failure would
+  require tearing down the running dev database).
+- **Status:** **FIXED (200 path live-verified; 503 path by inspection)** —
+  commit `28f665c`.
+
+## REM-OH-009 — F-SEC-01: no CSP, no HSTS — P2
+
+- **Issue:** responses carried X-Frame-Options/nosniff/Referrer-Policy but no
+  Content-Security-Policy and no Strict-Transport-Security.
+- **Fix:** `next.config.mjs` now emits a CSP on every response. Policy is
+  shaped by evidence, not copy-paste: grep proved the codebase loads **zero**
+  external URLs (no `<img src>`, no `next/font`, no `dangerouslySetInnerHTML`),
+  so everything is `'self'`-origin with `object-src 'none'`,
+  `frame-ancestors 'none'`, `base-uri/form-action 'self'`. Environment-aware:
+  dev adds `'unsafe-eval'` + `ws:/wss:` (HMR keeps working) and omits
+  HSTS/`upgrade-insecure-requests`; production adds
+  `Strict-Transport-Security: max-age=31536000; includeSubDomains` +
+  `upgrade-insecure-requests`. Known limitation, documented not hidden:
+  Next's inline RSC bootstrap scripts force `'unsafe-inline'` in `script-src`;
+  nonce-based strict CSP is a tracked follow-up (middleware plumbing) because
+  a half-implemented nonce policy would blank the app.
+- **Verification (executed):** headers observed live on `GET /login` (CSP
+  present with the dev branch; HSTS absent in dev as designed); **8/8 Playwright
+  journeys re-run green under the CSP** — the policy provably does not break
+  login, dashboard, modals, or API calls. Production branch (HSTS +
+  upgrade-insecure-requests) is config-only: `next start` requires
+  `DATABASE_URL` (fail-closed production startup) and no local Postgres
+  exists, so it is unverified live.
+- **Status:** **FIXED (dev branch live-verified; prod branch config-verified
+  only)** — commit `28f665c`.
+
+## REM-OH-010 — F-UX-01: dashboard requested a queue it could not read — P3
+
+- **Issue:** `src/app/page.tsx` fetched `/api/experts` unconditionally on
+  every dashboard load. That endpoint requires `expert_requests:view_queue`,
+  so every commercial session produced a guaranteed **403** on each visit
+  (noise in logs, meaningless error-path handling, and a panel that only
+  accidentally rendered empty).
+- **Fix:** fetch is gated on `hasPermission("expert_requests:view_queue")`
+  (derived as a primitive so it can be a stable effect dependency —
+  `hasPermission` itself is a per-render closure and must never go in a dep
+  array); the panel now renders a permission-aware state ("Shared triage
+  queue restricted to domain specialists — escalations you raise appear in
+  the case's Specialists tab") with the Triage Queue link hidden, plus real
+  loading/empty states instead of a silent void.
+- **Verification (executed):** dev-server log shows `GET / 200` dashboard
+  loads with **zero** subsequent `/api/experts` requests for commercial
+  sessions (previously 403 per load); login+customer e2e 8/8 green.
+- **Status:** **FIXED** — commit `28f665c`.
 
 ---
 
-## Verified gate state (as of REM-OH-007)
+## Verified gate state (as of REM-OH-010)
 
 | Gate | Result |
 |---|---|
 | `tsc --noEmit` | 0 errors |
 | `eslint --max-warnings=0` | 0 warnings |
-| Vitest | 53/53 (7 files, incl. persistence + notifier + IDOR) |
+| Vitest | 53/53 (6 files, incl. persistence + notifier + IDOR) |
 | Custom business-rule harness | 26/26 |
-| Playwright E2E | **16/16** (login, customer, case, expert flow, email) |
-| `next build` | exit 0 |
+| Playwright E2E | **16/16** (login, customer, case, expert flow, email); 8/8 re-run under CSP |
+| `next build` | exit 0 (guard pass-through verified with ports free) |
 | Live login | 200 (browser + API) |
 | Live restart persistence | probe survived |
 | Live local email | messages in Mailpit (manual + E2E) |
 | Expert confidentiality | internal notes hidden from commercial (UI + API) |
+| Security headers | CSP present on live responses; HSTS production-only (as designed) |
+| Health probes | `/api/health/ready` 200 (db+migrations), liveness version from package.json |
+| dev-guard | refuses `dev`/`build` while ports busy (both refusals executed) |
