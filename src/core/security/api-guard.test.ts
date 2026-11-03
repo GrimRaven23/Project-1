@@ -1,8 +1,19 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { ApiGuard } from "./api-guard";
-import { RbacGuard, ROLE_PERMISSIONS } from "./rbac";
 import { User, UserRole, SolutionCase } from "../domain/types";
-import { SEED_CASES, SEED_CUSTOMERS, SEED_USERS } from "../storage/seed-data";
+
+// Must be set before the storage layer is first queried. An empty value means
+// "in-memory PGlite", giving this file a virgin, auto-seeded database per run.
+// Without this pin the suite read the SHARED .data/pglite — the running dev
+// server's store — whose contents change with every e2e run (the journeys
+// raise expert escalations on the seed customer's cases), which made the
+// store-consulting assertions below pass or fail depending on history.
+// It also avoids two processes ever holding the same PGlite directory.
+process.env.TELCO_PG_DATA_DIR = "";
+
+const { ApiGuard } = await import("./api-guard");
+const { RbacGuard, ROLE_PERMISSIONS } = await import("./rbac");
+const { SEED_CASES, SEED_CUSTOMERS, SEED_USERS } = await import("../storage/seed-data");
+const { DatabaseRepository } = await import("../storage/database");
 
 /**
  * Tests for the record-level (IDOR) scoping helpers on ApiGuard.
@@ -54,9 +65,9 @@ describe("ApiGuard customer scoping (IDOR)", () => {
     const seedCustomer = SEED_CUSTOMERS.find((c) => c.id === seedCase.customerId);
     expect(seedCustomer).toBeDefined();
 
-    // The expert is not the account manager, so plain ownership would deny.
-    const expertNotManager = { ...seedCustomer!, accountManagerId: "USR-SOMEONE-ELSE" };
-    // But they are named as an assigned expert on one of the case's requests.
+    // The expert holds no portfolio permission and is not the account
+    // manager, so plain ownership would deny; they gain access only because
+    // they are named as an assigned expert on one of the case's requests.
     const withExpert = {
       ...seedCase,
       expertRequests: [{ ...seedCase.expertRequests[0], assignedExpertUserId: "USR-NET-TEST" }]
@@ -67,12 +78,91 @@ describe("ApiGuard customer scoping (IDOR)", () => {
     expect(ApiGuard.canAccessCase(networkExpert, { ...seedCase, expertRequests: [] })).toBe(false);
     expect(ApiGuard.canAccessCase(networkExpert, withExpert)).toBe(true);
 
-    // And the customer-scoping helper follows the same case-based grant.
-    expect(await ApiGuard.canAccessCustomer(networkExpert, seedCustomer!)).toBe(
-      seedCustomer!.accountManagerId === networkExpert.id ||
-        RbacGuard.hasPermission(networkExpert.role, "customers:view_all")
-    );
-    expect(await ApiGuard.canAccessCustomer(networkExpert, expertNotManager)).toBe(false);
+    // The customer-scoping fallback (no accessible case ⇒ ownership/portfolio
+    // only) is pinned with a customer id that is NOT in the store, so this
+    // assertion cannot drift with shared-database history. The positive
+    // store-backed path (customer reachable BEHIND an accessible case) is
+    // covered deterministically by the dedicated test below.
+    expect(
+      await ApiGuard.canAccessCustomer(networkExpert, {
+        id: "CUST-NOT-IN-STORE",
+        accountManagerId: "USR-SOMEONE-ELSE",
+      })
+    ).toBe(false);
+  });
+
+  it("carries the case grant through to the customer record (store-backed)", async () => {
+    // canAccessCustomer consults the real store for cases behind the customer,
+    // so this must be proven with a deterministic fixture (in-memory DB)
+    // instead of whatever a dev/e2e run happened to leave in a shared database.
+    const customer = await DatabaseRepository.saveCustomer({
+      id: "CUST-IDOR-PROBE",
+      companyName: "IDOR Probe (Demo)",
+      sirenOrVat: "FR-IDOR-PROBE-001",
+      industrySegment: "PME",
+      accountManagerId: "USR-COMM-01",
+      accountManagerName: "Commercial Agent (Demo)",
+      primaryContact: {
+        name: "Probe",
+        email: "idor-probe@example.test",
+        phone: "+33 1 00 00 00 00",
+        position: "DSI",
+      },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    // No case yet: only ownership or a portfolio permission can grant access.
+    expect(await ApiGuard.canAccessCustomer(networkExpert, customer)).toBe(false);
+    expect(await ApiGuard.canAccessCustomer(agentA, customer)).toBe(false);
+
+    await DatabaseRepository.saveCase({
+      id: "CASE-IDOR-PROBE",
+      caseNumber: "CASE-IDOR-PROBE",
+      customerId: customer.id,
+      title: "IDOR probe",
+      assignedCommercialId: "USR-COMM-01",
+      assignedCommercialName: "Commercial Agent (Demo)",
+      participatingExpertDomains: ["NETWORK_SDWAN"],
+      lifecycleState: "DRAFT",
+      priority: "NORMAL",
+      classification: "INTERNAL",
+      version: 0,
+      completenessPercentage: 0,
+      sites: [],
+      existingAssets: [],
+      questionnaire: {} as any,
+      expertRequests: [
+        {
+          id: "EXP-IDOR-PROBE-1",
+          caseId: "CASE-IDOR-PROBE",
+          caseNumber: "CASE-IDOR-PROBE",
+          customerName: customer.companyName,
+          domain: "NETWORK_SDWAN",
+          priority: "NORMAL",
+          status: "OPEN",
+          requestedByUserId: "USR-COMM-01",
+          requestedByUserName: "Commercial Agent (Demo)",
+          questionTitle: "Capacity review",
+          questionDetail: "Deterministic IDOR fixture.",
+          requestedDeadline: new Date().toISOString(),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+      bomItems: [],
+      offers: [],
+      documents: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    // The network specialist reaches the customer BEHIND the accessible case…
+    expect(await ApiGuard.canAccessCustomer(networkExpert, customer)).toBe(true);
+    // …but a commercial agent without ownership, and a specialist qualified
+    // for a different domain, still get nothing.
+    expect(await ApiGuard.canAccessCustomer(agentA, customer)).toBe(false);
+    expect(await ApiGuard.canAccessCustomer(securityExpert, customer)).toBe(false);
   });
 
   it("grants a specialist access to an UNASSIGNED request in their qualified domain", () => {
