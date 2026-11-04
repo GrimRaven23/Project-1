@@ -28,6 +28,7 @@ import { SEED_CUSTOMERS, SEED_CASES, SEED_USERS } from "./seed-data";
 import { AuditService } from "../audit/audit-logger";
 import { query, withTransaction } from "./connection";
 import { computeCaseCompleteness } from "../case/completeness";
+import bcrypt from "bcryptjs";
 
 /**
  * Whether demo fixtures may be loaded into an empty store.
@@ -36,61 +37,174 @@ import { computeCaseCompleteness } from "../case/completeness";
 const SEEDING_ENABLED =
   process.env.NODE_ENV !== "production" || process.env.TELCO_ALLOW_SEEDING === "true";
 
-let seedChecked = false;
+// ---------------------------------------------------------------------------
+// Bootstrap administrator — the founding (FIRST) account of every store.
+//
+// This is a REAL account, not a demo fixture: it is what an operator signs in
+// with to create every other account and assign roles (RBAC). Policy lives in
+// resolveBootstrapCredentials() so it is unit-testable without a database:
+//
+//   - production: created ONLY from BOOTSTRAP_ADMIN_EMAIL /
+//     BOOTSTRAP_ADMIN_PASSWORD, and ONLY while the user store is empty.
+//     Missing variables on an empty store fail loud (SECURITY FAULT) — a
+//     production instance nobody can sign in to must not start silently.
+//   - development/test: a stable local admin (admin@telcoqualify.local) is
+//     ensured idempotently so the workspace always has a non-demo account to
+//     manage RBAC with. Both values are overridable via the same variables.
+//
+// ensureBootstrapAdmin() runs BEFORE demo seeding, so on a fresh store the
+// bootstrap administrator is literally the first row in `users`.
+// ---------------------------------------------------------------------------
 
-/** Seeds the store on first use when it is empty and seeding is enabled. */
-async function ensureSeeded(): Promise<void> {
-  if (seedChecked) return;
-  seedChecked = true;
+export const DEV_BOOTSTRAP_ADMIN_EMAIL = "admin@telcoqualify.local";
+/** Documented development default (README §Credentials); production requires the env var. */
+export const DEV_BOOTSTRAP_ADMIN_PASSWORD = "TelecomDemo2026!";
+const BOOTSTRAP_ADMIN_ID = "USR-ADMIN-001";
+const BOOTSTRAP_ADMIN_DEPARTMENT = "IT Operations & Security";
 
-  if (!SEEDING_ENABLED) {
-    if (process.env.NODE_ENV === "production") {
-      console.warn(
-        "[TelcoQualify] Starting with an EMPTY user/customer store (demo seeding disabled in production). " +
-          "Provision real users before serving traffic."
+/**
+ * Pure bootstrap policy (no I/O): decides which credentials to provision, or
+ * null when there is nothing to do. Throws in production when the store is
+ * empty and no credentials were supplied (fail-loud — see block comment).
+ */
+export function resolveBootstrapCredentials(
+  env: NodeJS.ProcessEnv,
+  userCount: number
+): { email: string; password: string } | null {
+  const configuredEmail = env.BOOTSTRAP_ADMIN_EMAIL?.trim();
+  const configuredPassword = env.BOOTSTRAP_ADMIN_PASSWORD;
+
+  if (env.NODE_ENV === "production") {
+    if (userCount > 0) return null; // already provisioned (bootstrap or migration)
+    if (!configuredEmail || !configuredPassword) {
+      throw new Error(
+        "SECURITY FAULT: the user store is empty and BOOTSTRAP_ADMIN_EMAIL/BOOTSTRAP_ADMIN_PASSWORD are not set. " +
+          "A production deployment must provision its first administrator explicitly before serving traffic."
       );
     }
+    return { email: configuredEmail, password: configuredPassword };
+  }
+
+  return {
+    email: configuredEmail || DEV_BOOTSTRAP_ADMIN_EMAIL,
+    password: configuredPassword || DEV_BOOTSTRAP_ADMIN_PASSWORD,
+  };
+}
+
+let bootstrapChecked = false;
+
+/** Creates the founding administrator when it does not exist yet (idempotent). */
+async function ensureBootstrapAdmin(): Promise<void> {
+  if (bootstrapChecked) return;
+
+  const { rows } = await query("SELECT COUNT(*)::int AS n FROM users");
+  const credentials = resolveBootstrapCredentials(process.env, rows[0].n);
+  if (!credentials) {
+    bootstrapChecked = true;
     return;
   }
 
-  const existing = await query("SELECT COUNT(*)::int AS n FROM users");
-  if (existing.rows[0].n > 0) return;
+  const email = credentials.email.trim().toLowerCase();
+  const existing = await query("SELECT id FROM users WHERE email = $1", [email]);
+  if (existing.rows.length > 0) {
+    bootstrapChecked = true;
+    return;
+  }
 
-  console.log("[TelcoQualify] Empty store detected — seeding development fixtures.");
-  for (const u of SEED_USERS) {
-    await query(
-      `INSERT INTO users (id, email, name, role, department, avatar_url, password_hash, is_active)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8,TRUE))
-       ON CONFLICT (id) DO NOTHING`,
-      [u.id, u.email.toLowerCase(), u.name, u.role, u.department, u.avatarUrl ?? null, u.passwordHash ?? null, u.isActive ?? true]
-    );
+  await query(
+    `INSERT INTO users (id, email, name, role, department, avatar_url, password_hash, is_active)
+     VALUES ($1,$2,$3,'SUPER_ADMIN',$4,NULL,$5,TRUE)
+     ON CONFLICT (id) DO NOTHING`,
+    [
+      BOOTSTRAP_ADMIN_ID,
+      email,
+      "Super Administrator",
+      BOOTSTRAP_ADMIN_DEPARTMENT,
+      bcrypt.hashSync(credentials.password, 10),
+    ]
+  );
+  console.log(`[TelcoQualify] Bootstrap administrator created: ${email}`);
+
+  await AuditService.logEvent({
+    actorId: BOOTSTRAP_ADMIN_ID,
+    actorName: "Super Administrator",
+    actorRole: "SUPER_ADMIN",
+    action: "BOOTSTRAP_ADMIN_CREATED",
+    resource: "User",
+    resourceId: BOOTSTRAP_ADMIN_ID,
+    newState: { email, role: "SUPER_ADMIN" },
+  });
+
+  // Only mark complete on success: a fail-loud production boot (throw above)
+  // must keep failing on every request until the operator provisions access.
+  bootstrapChecked = true;
+}
+
+let seedChecked = false;
+
+/**
+ * Seeds the store on first use: bootstrap administrator first (every
+ * environment), then demo fixtures (development only, gated per table so the
+ * bootstrap admin never suppresses them and re-runs stay idempotent).
+ */
+async function ensureSeeded(): Promise<void> {
+  await ensureBootstrapAdmin();
+
+  if (seedChecked) return;
+  seedChecked = true;
+
+  if (!SEEDING_ENABLED) return;
+
+  // Demo fixtures are recognised by their @example.test identity — the gate
+  // must NOT count the bootstrap administrator above.
+  const demoUsers = await query(
+    "SELECT COUNT(*)::int AS n FROM users WHERE email LIKE '%@example.test'"
+  );
+  if (demoUsers.rows[0].n === 0) {
+    console.log("[TelcoQualify] No demo fixtures found — seeding development personas.");
+    for (const u of SEED_USERS) {
+      await query(
+        `INSERT INTO users (id, email, name, role, department, avatar_url, password_hash, is_active)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8,TRUE))
+         ON CONFLICT (id) DO NOTHING`,
+        [u.id, u.email.toLowerCase(), u.name, u.role, u.department, u.avatarUrl ?? null, u.passwordHash ?? null, u.isActive ?? true]
+      );
+    }
   }
-  for (const c of SEED_CUSTOMERS) {
-    await query(
-      `INSERT INTO customers (id, company_name, siren_or_vat, industry_segment, account_manager_id,
-                              account_manager_name, primary_contact, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
-       ON CONFLICT (id) DO NOTHING`,
-      [c.id, c.companyName, c.sirenOrVat, c.industrySegment, c.accountManagerId, c.accountManagerName, JSON.stringify(c.primaryContact), c.createdAt, c.updatedAt]
-    );
+
+  const existingCustomers = await query("SELECT COUNT(*)::int AS n FROM customers");
+  if (existingCustomers.rows[0].n === 0) {
+    for (const c of SEED_CUSTOMERS) {
+      await query(
+        `INSERT INTO customers (id, company_name, siren_or_vat, industry_segment, account_manager_id,
+                                account_manager_name, primary_contact, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
+         ON CONFLICT (id) DO NOTHING`,
+        [c.id, c.companyName, c.sirenOrVat, c.industrySegment, c.accountManagerId, c.accountManagerName, JSON.stringify(c.primaryContact), c.createdAt, c.updatedAt]
+      );
+    }
   }
-  for (const sc of SEED_CASES) {
-    await query(
-      `INSERT INTO cases (id, case_number, customer_id, title, assigned_commercial_id, assigned_commercial_name,
-                          participating_expert_domains, lifecycle_state, priority, classification, version,
-                          completeness_percentage, sites, existing_assets, questionnaire, qualification_result,
-                          expert_requests, bom_items, offers, documents, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17::jsonb,$18::jsonb,$19::jsonb,$20::jsonb,$21,$22)
-       ON CONFLICT (id) DO NOTHING`,
-      [
-        sc.id, sc.caseNumber, sc.customerId, sc.title, sc.assignedCommercialId, sc.assignedCommercialName,
-        JSON.stringify(sc.participatingExpertDomains), sc.lifecycleState, sc.priority, sc.classification, sc.version ?? 0,
-        computeCaseCompleteness(sc).percentage, JSON.stringify(sc.sites ?? []), JSON.stringify(sc.existingAssets ?? []),
-        sc.questionnaire ? JSON.stringify(sc.questionnaire) : null, sc.qualificationResult ? JSON.stringify(sc.qualificationResult) : null,
-        JSON.stringify(sc.expertRequests ?? []), JSON.stringify(sc.bomItems ?? []), JSON.stringify(sc.offers ?? []),
-        JSON.stringify(sc.documents ?? []), sc.createdAt, sc.updatedAt,
-      ]
-    );
+
+  const existingCases = await query("SELECT COUNT(*)::int AS n FROM cases");
+  if (existingCases.rows[0].n === 0) {
+    for (const sc of SEED_CASES) {
+      await query(
+        `INSERT INTO cases (id, case_number, customer_id, title, assigned_commercial_id, assigned_commercial_name,
+                            participating_expert_domains, lifecycle_state, priority, classification, version,
+                            completeness_percentage, sites, existing_assets, questionnaire, qualification_result,
+                            expert_requests, bom_items, offers, documents, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17::jsonb,$18::jsonb,$19::jsonb,$20::jsonb,$21,$22)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          sc.id, sc.caseNumber, sc.customerId, sc.title, sc.assignedCommercialId, sc.assignedCommercialName,
+          JSON.stringify(sc.participatingExpertDomains), sc.lifecycleState, sc.priority, sc.classification, sc.version ?? 0,
+          computeCaseCompleteness(sc).percentage, JSON.stringify(sc.sites ?? []), JSON.stringify(sc.existingAssets ?? []),
+          sc.questionnaire ? JSON.stringify(sc.questionnaire) : null, sc.qualificationResult ? JSON.stringify(sc.qualificationResult) : null,
+          JSON.stringify(sc.expertRequests ?? []), JSON.stringify(sc.bomItems ?? []), JSON.stringify(sc.offers ?? []),
+          JSON.stringify(sc.documents ?? []), sc.createdAt, sc.updatedAt,
+        ]
+      );
+    }
   }
 }
 

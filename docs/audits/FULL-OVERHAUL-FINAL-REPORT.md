@@ -81,6 +81,29 @@ auto-migrated + reseeded 7 personas (live-verified 200s), E2E restored to
 dir) was already removed by F-TEST-03. Residual: never force-kill the dev
 server; production PostgreSQL is immune by design.
 
+### 3.5 Founding administrator + account provisioning (REM-OH-015, closes G-01)
+
+Every store now provisions a **real, non-demo founding administrator** as the
+**first row of `users`** — before any demo fixture — which owns account
+creation and RBAC assignment. Policy is the pure, unit-tested
+`resolveBootstrapCredentials()`: production on an empty store **fails loud**
+(`SECURITY FAULT`) unless `BOOTSTRAP_ADMIN_EMAIL`/`BOOTSTRAP_ADMIN_PASSWORD`
+are both set, and never re-runs once any account exists; development uses
+`admin@telcoqualify.local` (env-overridable). **New APIs:**
+`POST /api/admin/users` (zod + bcrypt cost 10 + ≥12 chars, 409 duplicate,
+audit `ADMIN_USER_CREATED`) and `PATCH /api/admin/users/[id]` (role/state/
+profile/password, audit `ADMIN_USER_UPDATED`) behind `admin:manage_users`,
+enforcing **self-lockout guards** (400: cannot deactivate self / change own
+role) and a **last-manager guard** (409: never leave zero
+`admin:manage_users` holders). `/admin` gained a labelled provisioning form
+and per-row role-select + activate/deactivate (own row excluded);
+`/api/dev/personas` now filters to `@example.test` so the real admin never
+leaks into the demo panel or the client bundle. **Verified:** 11 new
+bootstrap tests (first-by-ctid, bcrypt verify, audit row, idempotency, both
+fail-loud branches) + 3 new E2E journeys (19/19 ×2); dev store reset with
+backup `.data/pglite.pre-admin-20261104` — live directory 8 accounts,
+personas 7, logins 200/401 correct.
+
 ## 4. What was built / changed
 
 ### Persistence & data (P0)
@@ -129,18 +152,18 @@ Full detail: `SECURITY-OVERHAUL.md` (SEC-01…SEC-19, residual risks R1–R9).
   Redis, metadata-only documents) and compose (SMTP wiring + `APP_URL`,
   phantom `STORAGE_*` vars removed) now match the implemented reality.
 
-## 5. Test & gate state (all executed 2026-11-03)
+## 5. Test & gate state (all executed 2026-11-03; re-run 2026-11-04 after REM-OH-015)
 
 | Gate | Result |
 |---|---|
 | `tsc --noEmit` | **0 errors** |
 | `eslint --max-warnings=0` | **0 warnings** |
-| Vitest | **65/65** (8 files: persistence, notifier, IDOR, RBAC, state machine, qualification, completeness, JWT contract) |
+| Vitest | **76/76** (9 files: persistence, notifier, IDOR, RBAC, state machine, qualification, completeness, JWT contract, **bootstrap admin**; was 65/65 pre-REM-OH-015) |
 | Custom business-rule harness | **26/26** |
-| Playwright E2E | **16/16 — twice consecutively** (post-recovery) |
+| Playwright E2E | **19/19 — twice consecutively** (2026-11-04, incl. 3 new admin journeys; was 16/16 ×2 post-recovery) |
 | `next build` | **exit 0** (clean `.next`, dev-guard pass-through with ports free) |
-| Production bundle secret scan | clean |
-| Live probes | login 200, rate-limit 429, admin RBAC, ready 200, Mailpit 200, completeness round-trip |
+| Production bundle secret scan | clean (incl. no bootstrap email / demo password / bcrypt hash in `.next/static`) |
+| Live probes | login 200 (demo + founding admin), wrong password 401, rate-limit 429, admin RBAC (commercial 403), ready 200, Mailpit 200, completeness round-trip |
 
 ## 6. Security findings (summary of `SECURITY-OVERHAUL.md`)
 
@@ -160,7 +183,10 @@ Full detail: `SECURITY-OVERHAUL.md` (SEC-01…SEC-19, residual risks R1–R9).
 
 50-area assessment: **~28 Implemented · ~16 Partial · ~6 Missing.**
 The gaps that matter most:
-- **G-01** account-management write APIs missing (directory read-only).
+- **G-01** account-management write APIs — **closed 2026-11-04 (REM-OH-015)**:
+  `POST/PATCH /api/admin/users` + provisioning UI + founding bootstrap
+  administrator are live and E2E-tested (residual: no invitation/reset email
+  flow — see G-03).
 - **G-02** catalog entity/admin/versioning missing (F-CAT-01) — BOM JSONB
   snapshots mitigate historical drift; product names remain demo strings.
 - **G-03** password reset / MFA absent (local auth scope).
@@ -193,7 +219,9 @@ The gaps that matter most:
 
 **Why this tier:** all P0/P1 defects are closed with executed evidence;
 the four required E2E journeys (login, customer, case, expert flow incl.
-confidentiality) plus local email are green 16/16 twice; security controls
+confidentiality) plus local email and admin RBAC provisioning are green
+19/19 twice consecutively (2026-11-04; 16/16 twice before the admin
+journeys were added); security controls
 carry executed or tested verifications; data persists across restarts; the
 audit trail is durable and append-only; docs now match reality. The system
 is stable and honest enough for internal users to exercise daily presales
@@ -203,8 +231,9 @@ workflows end-to-end on a development deployment.
 1. Push the commits and treat the first CI run as the acceptance gate (R6).
 2. Execute `docker compose up` on a Docker-capable machine (R4).
 3. Write + exercise a backup/restore procedure (G-06/R9).
-4. Close catalog versioning (G-02), account-management APIs (G-01),
-   `TESTING.md`/`DEPLOYMENT.md` (G-12).
+4. Close catalog versioning (G-02) and
+   `TESTING.md`/`DEPLOYMENT.md` (G-12). *(G-01 account management closed
+   2026-11-04.)*
 5. Run the WCAG 2.2 AA and FR/EN coverage audits (F-A11Y-02, F-I18N-01).
 6. Verify the production branch live behind TLS (HSTS, SMTP relay, R1/R2).
 

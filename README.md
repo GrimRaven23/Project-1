@@ -175,6 +175,28 @@ Once running, you can navigate to:
 | **Audit Log** | `/audit` | Immutable audit trail viewer |
 | **Admin** | `/admin` | Platform administration panel |
 
+#### Founding Administrator (real account)
+
+Every store gets a **founding administrator** — the FIRST account ever,
+created automatically before any demo fixture. It provisions every other
+account and manages roles (RBAC) from `/admin`:
+
+```
+Email:    admin@telcoqualify.local
+Password: TelecomDemo2026!   (development default)
+```
+
+- **Development/test**: the values above apply by default and are overridable
+  via `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD`.
+- **Production**: an empty store refuses to start unless BOTH variables are
+  set (fail-loud `SECURITY FAULT` — a deployment nobody can sign in to must
+  not boot silently). Once any account exists, bootstrap never runs again.
+- The account is real: it never appears in the demo persona panel
+  (`/api/dev/personas` returns only `@example.test` fixtures), and the server
+  enforces self-lockout guards (you cannot deactivate yourself or change your
+  own role) and a last-manager guard (updates that would leave zero
+  `admin:manage_users` holders are rejected with 409).
+
 #### Demo Access (Development Only)
 
 The application ships with **clearly fictional demo personas** (`*@example.test`,

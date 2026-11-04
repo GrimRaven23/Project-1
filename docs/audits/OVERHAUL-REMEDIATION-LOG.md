@@ -350,17 +350,75 @@ Priority key: **P0** login/security/data-loss/build · **P1** RBAC/customers/DB 
 
 ---
 
-## Verified gate state (as of REM-OH-014 — final)
+## REM-OH-015 — Founding (bootstrap) administrator + account provisioning (G-01) — P1
+
+- **Issue:** every store's only administrators were `@example.test` demo
+  fixtures — there was no real, non-demo account to own the workspace, and no
+  way to create accounts (G-01: `POST/PATCH /api/admin/users` missing).
+  Provisioning a real user today meant editing the database by hand.
+- **Root design:** `resolveBootstrapCredentials(env, userCount)` (pure,
+  unit-tested) defines the policy:
+  - **production, empty store, missing `BOOTSTRAP_ADMIN_EMAIL`/
+    `BOOTSTRAP_ADMIN_PASSWORD`** → throws `SECURITY FAULT` (fail-loud: a
+    deployment nobody can sign in to must not boot silently);
+  - **production, any account exists** → bootstrap never runs again (null);
+  - **development/test** → `admin@telcoqualify.local` / `TelecomDemo2026!`
+    defaults (both env-overridable).
+  `ensureBootstrapAdmin()` runs **before** demo seeding inside
+  `ensureSeeded()`, so on a fresh store the administrator is literally the
+  **first row** of `users` (proved by `ORDER BY ctid` in
+  `bootstrap-admin.test.ts`); the seeding flag is only set on success.
+  Demo seeding is now gated **per table** (users gate counts only
+  `@example.test` rows), so the bootstrap admin never suppresses the 7
+  personas and re-runs stay idempotent.
+- **Account management (G-01):**
+  - `POST /api/admin/users` — zod validation, bcrypt cost 10, password ≥12
+    chars, 409 on duplicate email, audit `ADMIN_USER_CREATED`, safe-user
+    response (no hash), behind `admin:manage_users`.
+  - `PATCH /api/admin/users/[id]` — role / isActive / profile / password,
+    audit `ADMIN_USER_UPDATED`, with **self-lockout guards** (cannot
+    deactivate self, cannot change own role → 400) and a **last-manager
+    guard** (any update that would leave zero active `admin:manage_users`
+    holders → 409).
+  - `/admin` UI: properly-labelled provisioning form (`htmlFor`/`id`),
+    per-row role-select + activate/deactivate, own row shows no controls
+    (the API would reject them anyway), success/error banners.
+  - `/api/dev/personas` now filters to `@example.test` — the founding admin
+    must never leak into the demo quick-login panel or any client bundle.
+- **Store reset (user-approved):** old store preserved as
+  `.data/pglite.pre-admin-20261104` (plus the earlier forensic copy
+  `.data/pglite.corrupt-20261103`); fresh start auto-bootstrapped the admin
+  **then** the 7 personas — server log proves the order:
+  `Bootstrap administrator created: admin@telcoqualify.local` followed by
+  `seeding development personas`. Live verification: admin login 200,
+  wrong password 401, directory **8 accounts** (exactly 1 `USR-ADMIN-001`),
+  personas **7** with no admin leak, demo logins 200.
+- **Tests:** `src/core/storage/bootstrap-admin.test.ts` (**11**: 6 pure
+  policy incl. both fail-loud branches, 5 store: first-by-ctid, uniqueness,
+  bcrypt verify + negative, audit row, idempotency) and
+  `e2e/admin.spec.ts` (**3**: UI provisioning → account appears in directory;
+  provisioned account signs in with its temp password and gets 403 on
+  directory + create; self-lockout UI hiding + API 400×2 + persona leak
+  check). `persistence.test.ts` persona assertion scoped to `@example.test`
+  fixtures (the bootstrap admin is intentionally not a fixture).
+- **Status:** **FIXED** — gates: tsc 0, lint 0, vitest **76/76**,
+  custom **26/26**, E2E **19/19 ×2 consecutive**, build exit 0,
+  client-bundle secret scan clean (no demo password / bcrypt hash /
+  bootstrap email / seed import in `.next/static`).
+
+---
+
+## Verified gate state (as of REM-OH-015 — final)
 
 | Gate | Result |
 |---|---|
 | `tsc --noEmit` | 0 errors |
 | `eslint --max-warnings=0` | 0 warnings |
-| Vitest | **65/65** (8 files: persistence, notifier, IDOR incl. store-backed fixture, RBAC, state machine, qualification, completeness, **jwt security contract**) |
+| Vitest | **76/76** (9 files: persistence, notifier, IDOR incl. store-backed fixture, RBAC, state machine, qualification, completeness, jwt security contract, **bootstrap admin**) |
 | Custom business-rule harness | 26/26 |
-| Playwright E2E | **16/16 — twice consecutively** after store recovery (login, customer, case, expert flow, email); 8/8 previously re-run under CSP |
-| `next build` | exit 0 (clean `.next`, ports free); production `.next/static` secret scan clean |
-| Live login | 200 (browser + API); rate-limit probe `401×5 → 429`, legit login 200 after |
+| Playwright E2E | **19/19 — twice consecutively** (login, customer, case, expert flow, email, **admin RBAC provisioning**); previously 16/16 ×2 post store recovery |
+| `next build` | exit 0 (clean `.next`, ports free); production `.next/static` secret scan clean (no demo password / bcrypt hash / bootstrap email / seed import) |
+| Live login | 200 (browser + API, demo + **founding admin**); wrong password 401; rate-limit probe `401×5 → 429`, legit login 200 after |
 | Live restart persistence | probe survived |
 | Live local email | messages in Mailpit (manual + E2E) |
 | Expert confidentiality | internal notes hidden from commercial (UI + API) |
@@ -368,7 +426,8 @@ Priority key: **P0** login/security/data-loss/build · **P1** RBAC/customers/DB 
 | Health probes | `/api/health/ready` 200 (db+migrations), liveness version from package.json |
 | dev-guard | refuses `dev`/`build` while ports busy (both refusals executed) |
 | Admin directory RBAC | live: commercial 403 / anon 401 / admin 200, zero hash material in payload |
-| Client-bundle secret scan | no bcrypt hash / seed constants / demo password in `.next/static`; no client `seed-data` import |
+| Client-bundle secret scan | no bcrypt hash / seed constants / demo password / bootstrap email in `.next/static`; no client `seed-data` import |
 | Case completeness | live render `25% · 2/8 sections`; save round-trip stores computed value (0 → 25) |
 | JWT security contract | `jwt.test.ts` executes prod fail-loud (missing/short secret → throw), tamper rejection, cookie flags |
 | Store recovery (REM-OH-014) | corrupt dir preserved, fresh store auto-reseeded, E2E restored 16/16 ×2 |
+| Bootstrap admin (REM-OH-015) | fresh store: admin row FIRST (log + ctid test), directory 8 accounts / personas 7 (no leak), prod fail-loud policy unit-tested, self-lockout + last-manager guards live (E2E 400/403 proven), store reset with backup `.data/pglite.pre-admin-20261104` |

@@ -52,8 +52,11 @@ describe("persistence layer", () => {
 
   it("loads deterministic @example.test development personas", async () => {
     const users = await DatabaseRepository.getUsers();
-    expect(users.length).toBeGreaterThan(0);
-    for (const u of users) expect(u.email.endsWith("@example.test")).toBe(true);
+    // The founding bootstrap administrator is a real (non-demo) account, so
+    // only the seeded fixtures are asserted here.
+    const personas = users.filter((u) => u.email.endsWith("@example.test"));
+    expect(personas.length).toBeGreaterThan(0);
+    for (const u of personas) expect(u.email.endsWith("@example.test")).toBe(true);
   });
 
   it("round-trips a customer through SQL (write → read)", async () => {

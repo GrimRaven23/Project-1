@@ -7,12 +7,17 @@ import { devOnlyGuard } from "@/lib/dev/dev-guard";
  *
  * DEVELOPMENT ONLY. Returns a 403 in production (see devOnlyGuard).
  * Only non-secret fields are exposed; password hashes never leave the server.
+ *
+ * SECURITY: filtered to @example.test fixtures — the real bootstrap
+ * administrator (storage/database.ts) must never appear in the demo
+ * quick-login panel or any client bundle.
  */
 export async function GET(_request: NextRequest) {
   const blocked = devOnlyGuard();
   if (blocked) return blocked;
 
-  const personas = (await DatabaseRepository.getUsers()).filter((u) => u.isActive !== false)
+  const personas = (await DatabaseRepository.getUsers())
+    .filter((u) => u.isActive !== false && u.email.endsWith("@example.test"))
     .map((u) => ({
       id: u.id,
       name: u.name,

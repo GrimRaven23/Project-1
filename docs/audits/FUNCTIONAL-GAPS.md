@@ -67,7 +67,7 @@ Actions (**UNVERIFIED for overhaul commits — not pushed**).
 
 ## The gaps that matter most (actionable)
 
-### G-01 — Account management APIs are missing (req 10) — **Missing**
+### G-01 — Account management APIs are missing (req 10) — **Implemented**
 
 Administrators can **view** the live user directory and the RBAC matrix,
 but there is no invite/create, activate/deactivate, suspend, team or role
@@ -76,6 +76,22 @@ seeding the database. Recommended next: `POST/PATCH /api/admin/users`
 behind `admin:manage_users` with audit events, plus activate/deactivate
 toggles building on the existing `isActive` column (login already enforces
 it).
+
+> **Status update (2026-11-04) — Implemented.** `POST /api/admin/users`
+> (zod-validated, bcrypt cost 10, ≥12-char passwords, 409 on duplicate email,
+> audit `ADMIN_USER_CREATED`) and `PATCH /api/admin/users/[id]` (role /
+> isActive / profile / password, audit `ADMIN_USER_UPDATED`) are live behind
+> `admin:manage_users`, with server-side self-lockout guards (cannot
+> deactivate self / change own role) and a last-manager guard (409 if the
+> update would leave zero `admin:manage_users` holders). The `/admin` page
+> gained a properly-labelled provisioning form and per-row role-select +
+> activate/deactivate controls (own row excluded). A **founding bootstrap
+> administrator** (`admin@telcoqualify.local`, env-overridable) is created as
+> the FIRST row of every store before demo seeding — production fails loud
+> when the store is empty and `BOOTSTRAP_ADMIN_*` variables are missing.
+> Covered by `src/core/storage/bootstrap-admin.test.ts` (11 tests) and
+> `e2e/admin.spec.ts` (3 journeys). Residual: no invitation/reset email flow
+> (still G-03) and no team/organisation concept (out of scope).
 
 ### G-02 — Catalog entity, administration and versioning (§31–34) — **Missing** (F-CAT-01)
 

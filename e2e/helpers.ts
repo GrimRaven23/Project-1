@@ -14,6 +14,18 @@ import { test, expect, Page } from "@playwright/test";
 
 export const DEV_PASSWORD = "TelecomDemo2026!";
 
+/**
+ * The founding (FIRST, non-demo) administrator provisioned automatically by
+ * src/core/storage/bootstrap-admin policy. It is a REAL account — not a
+ * persona — so it never appears in /api/dev/personas or the quick-login panel.
+ * In development it shares the documented demo password.
+ */
+export const BOOTSTRAP_ADMIN = {
+  email: "admin@telcoqualify.local",
+  id: "USR-ADMIN-001",
+  role: "SUPER_ADMIN",
+} as const;
+
 export const PERSONAS = {
   commercial: "commercial.demo@example.test",
   manager: "manager.demo@example.test",
