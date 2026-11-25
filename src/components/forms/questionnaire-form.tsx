@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { DynamicQuestionnaireAnswer } from "@/core/domain/types";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/context";
 import { Phone, Globe, Wifi, Shield, Save, CheckCircle2 } from "lucide-react";
 
 interface QuestionnaireFormProps {
@@ -11,6 +12,7 @@ interface QuestionnaireFormProps {
 }
 
 export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialData, onSave }) => {
+  const { t } = useI18n();
   const [formData, setFormData] = useState<DynamicQuestionnaireAnswer>(initialData);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -44,64 +46,67 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
     setTimeout(() => setSavedSuccess(false), 3000);
   };
 
+  const labelCls = "block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1";
+  const selectCls = "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs";
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* 1. Telephony Section */}
       <div className="rounded-xl border border-purple-200 dark:border-purple-900 bg-purple-50/30 dark:bg-purple-950/20 p-5 space-y-4">
         <div className="flex items-center gap-2 text-purple-700 dark:text-purple-400 font-bold text-sm">
-          <Phone className="w-4 h-4" />
-          <span>1. Telephony & UCaaS Requirements</span>
+          <Phone className="w-4 h-4" aria-hidden="true" />
+          <span>{t.questionnaire.sectionTelephony}</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Total Endpoints Count
+            <label className={labelCls}>
+              {t.questionnaire.totalEndpoints}
             </label>
             <input
               type="number"
               min="0"
               value={formData.telephonyEndpointsCount}
               onChange={(e) => handleChange("telephonyEndpointsCount", parseInt(e.target.value) || 0)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs"
+              className={selectCls}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Endpoint Tier / Category
+            <label className={labelCls}>
+              {t.questionnaire.endpointTier}
             </label>
             <select
               value={formData.telephonyCategory}
               onChange={(e) => handleChange("telephonyCategory", e.target.value as any)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs"
+              className={selectCls}
             >
-              <option value="BASIC">Standard IP Phone</option>
-              <option value="PREMIUM">Executive / Touchscreen</option>
-              <option value="MIXED">Mixed Fleet</option>
+              <option value="BASIC">{t.questionnaire.optBasic}</option>
+              <option value="PREMIUM">{t.questionnaire.optPremium}</option>
+              <option value="MIXED">{t.questionnaire.optMixed}</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Desired Telephony Action
+            <label className={labelCls}>
+              {t.questionnaire.desiredAction}
             </label>
             <select
               value={formData.telephonyAction}
               onChange={(e) => handleChange("telephonyAction", e.target.value as any)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs"
+              className={selectCls}
             >
-              <option value="MIGRATE_CLOUD">Migrate to Cloud PBX (Centrex)</option>
-              <option value="REPLACE_ALL">Replace Entire Fleet & PBX</option>
-              <option value="RENEW">Renew Existing Contract</option>
-              <option value="EXPAND">Add Endpoints Only</option>
+              <option value="MIGRATE_CLOUD">{t.questionnaire.optMigrateCloud}</option>
+              <option value="REPLACE_ALL">{t.questionnaire.optReplaceAll}</option>
+              <option value="RENEW">{t.questionnaire.optRenew}</option>
+              <option value="EXPAND">{t.questionnaire.optExpand}</option>
             </select>
           </div>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-white dark:bg-slate-900 p-3 rounded-lg border border-purple-100 dark:border-purple-900/50">
           <div>
-            <label className="block text-[11px] text-slate-500">Executive Desks</label>
+            <label className="block text-[11px] text-slate-500">{t.questionnaire.executiveDesks}</label>
             <input
               type="number"
               min="0"
@@ -111,7 +116,7 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-500">Standard Users</label>
+            <label className="block text-[11px] text-slate-500">{t.questionnaire.standardUsers}</label>
             <input
               type="number"
               min="0"
@@ -121,7 +126,7 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-500">Receptionist Console</label>
+            <label className="block text-[11px] text-slate-500">{t.questionnaire.receptionistConsole}</label>
             <input
               type="number"
               min="0"
@@ -131,7 +136,7 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-500">Softphone / Mobile Only</label>
+            <label className="block text-[11px] text-slate-500">{t.questionnaire.softphoneOnly}</label>
             <input
               type="number"
               min="0"
@@ -150,7 +155,7 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
               onChange={(e) => handleChange("hasLegacyIsdnT0T2", e.target.checked)}
               className="rounded text-purple-600 focus:ring-purple-500"
             />
-            <span>Customer has legacy ISDN T0/T2 lines (PSTN Switch-off candidate)</span>
+            <span>{t.questionnaire.legacyIsdn}</span>
           </label>
         </div>
       </div>
@@ -158,30 +163,30 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
       {/* 2. Internet & WAN Section */}
       <div className="rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/30 dark:bg-blue-950/20 p-5 space-y-4">
         <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400 font-bold text-sm">
-          <Globe className="w-4 h-4" />
-          <span>2. Internet Connectivity, Bandwidth & High Availability</span>
+          <Globe className="w-4 h-4" aria-hidden="true" />
+          <span>{t.questionnaire.sectionInternet}</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Current Link Type
+            <label className={labelCls}>
+              {t.questionnaire.currentLinkType}
             </label>
             <select
               value={formData.internetStatus}
               onChange={(e) => handleChange("internetStatus", e.target.value as any)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs"
+              className={selectCls}
             >
-              <option value="COPPER_ADSL_VDSL">Copper ADSL/VDSL</option>
-              <option value="SHARED_FTTH">Shared FTTH Pro</option>
-              <option value="DEDICATED_FTTO">Dedicated FTTO Fiber</option>
-              <option value="NO_LINK">New Site / No Link</option>
+              <option value="COPPER_ADSL_VDSL">{t.questionnaire.optCopper}</option>
+              <option value="SHARED_FTTH">{t.questionnaire.optSharedFtth}</option>
+              <option value="DEDICATED_FTTO">{t.questionnaire.optDedicatedFtto}</option>
+              <option value="NO_LINK">{t.questionnaire.optNoLink}</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Target Download Bandwidth (Mbps)
+            <label className={labelCls}>
+              {t.questionnaire.targetDownload}
             </label>
             <input
               type="number"
@@ -189,13 +194,13 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
               step="50"
               value={formData.desiredBandwidthDownMbps}
               onChange={(e) => handleChange("desiredBandwidthDownMbps", parseInt(e.target.value) || 100)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs"
+              className={selectCls}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Target Upload Bandwidth (Mbps)
+            <label className={labelCls}>
+              {t.questionnaire.targetUpload}
             </label>
             <input
               type="number"
@@ -203,24 +208,24 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
               step="50"
               value={formData.desiredBandwidthUpMbps}
               onChange={(e) => handleChange("desiredBandwidthUpMbps", parseInt(e.target.value) || 100)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs"
+              className={selectCls}
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Guaranteed Time to Repair (GTR SLA)
+            <label className={labelCls}>
+              {t.questionnaire.gtrLabel}
             </label>
             <select
               value={formData.gtrRequiredHours}
               onChange={(e) => handleChange("gtrRequiredHours", parseInt(e.target.value) as any)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs"
+              className={selectCls}
             >
-              <option value={4}>4 Hours GTR (24/7 Dedicated SLA)</option>
-              <option value={8}>8 Hours GTR (Business Hours)</option>
-              <option value={24}>24 Hours Best Effort</option>
+              <option value={4}>{t.questionnaire.gtr4}</option>
+              <option value={8}>{t.questionnaire.gtr8}</option>
+              <option value={24}>{t.questionnaire.gtr24}</option>
             </select>
           </div>
 
@@ -232,7 +237,7 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
                 onChange={(e) => handleChange("isSymmetricalRequired", e.target.checked)}
                 className="rounded text-blue-600 focus:ring-blue-500"
               />
-              <span>Symmetrical Guaranteed Bandwidth Required</span>
+              <span>{t.questionnaire.symmetrical}</span>
             </label>
             <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
               <input
@@ -241,7 +246,7 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
                 onChange={(e) => handleChange("requiresCellularBackup", e.target.checked)}
                 className="rounded text-blue-600 focus:ring-blue-500"
               />
-              <span>High Availability 4G/5G Cellular Backup Gateway</span>
+              <span>{t.questionnaire.cellularBackup}</span>
             </label>
             <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
               <input
@@ -250,7 +255,7 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
                 onChange={(e) => handleChange("requiresMultiSiteSdWan", e.target.checked)}
                 className="rounded text-blue-600 focus:ring-blue-500"
               />
-              <span>Inter-Site Multi-Site SD-WAN Mesh Overlay</span>
+              <span>{t.questionnaire.sdwanMesh}</span>
             </label>
           </div>
         </div>
@@ -259,8 +264,8 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
       {/* 3. Wi-Fi Coverage Section */}
       <div className="rounded-xl border border-cyan-200 dark:border-cyan-900 bg-cyan-50/30 dark:bg-cyan-950/20 p-5 space-y-4">
         <div className="flex items-center gap-2 text-cyan-700 dark:text-cyan-400 font-bold text-sm">
-          <Wifi className="w-4 h-4" />
-          <span>3. Wi-Fi Coverage & Visitor Access</span>
+          <Wifi className="w-4 h-4" aria-hidden="true" />
+          <span>{t.questionnaire.sectionWifi}</span>
         </div>
 
         <div className="flex items-center gap-4">
@@ -271,17 +276,17 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
               onChange={(e) => handleChange("wifiCoverageRequired", e.target.checked)}
               className="rounded text-cyan-600 focus:ring-cyan-500"
             />
-            <span>Wi-Fi Coverage Required Across Customer Sites</span>
+            <span>{t.questionnaire.wifiRequired}</span>
           </label>
         </div>
 
         {formData.wifiCoverageRequired && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2">
             {[
-              { id: "WIFI_6", label: "Wi-Fi 6 (802.11ax)" },
-              { id: "CAPTIVE_PORTAL", label: "Guest Captive Portal" },
-              { id: "CODE_SMS_AUTH", label: "SMS OTP Authentication" },
-              { id: "VLAN_SEGREGATION", label: "VLAN Guest/Internal Isolation" }
+              { id: "WIFI_6", label: t.questionnaire.wifi6 },
+              { id: "CAPTIVE_PORTAL", label: t.questionnaire.captivePortal },
+              { id: "CODE_SMS_AUTH", label: t.questionnaire.smsAuth },
+              { id: "VLAN_SEGREGATION", label: t.questionnaire.vlanIsolation }
             ].map((feat) => {
               const checked = (formData.wifiDesiredFeatures || []).includes(feat.id);
               return (
@@ -289,6 +294,7 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
                   type="button"
                   key={feat.id}
                   onClick={() => toggleFeature("wifiDesiredFeatures", feat.id)}
+                  aria-pressed={checked}
                   className={`p-2.5 rounded-lg border text-left text-xs font-medium transition-colors ${
                     checked
                       ? "bg-cyan-100 dark:bg-cyan-950 border-cyan-300 dark:border-cyan-800 text-cyan-900 dark:text-cyan-200"
@@ -306,8 +312,8 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
       {/* 4. Security & Firewall Section */}
       <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/30 dark:bg-rose-950/20 p-5 space-y-4">
         <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-sm">
-          <Shield className="w-4 h-4" />
-          <span>4. Cybersecurity, UTM & Firewalling</span>
+          <Shield className="w-4 h-4" aria-hidden="true" />
+          <span>{t.questionnaire.sectionSecurity}</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -319,56 +325,57 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
                 onChange={(e) => handleChange("hasExistingFirewall", e.target.checked)}
                 className="rounded text-rose-600 focus:ring-rose-500"
               />
-              <span>Has Existing Firewall Appliance</span>
+              <span>{t.questionnaire.hasFirewall}</span>
             </label>
             {formData.hasExistingFirewall && (
               <input
                 type="text"
-                placeholder="Firewall Model (e.g. FortiGate 60D)"
+                placeholder={t.questionnaire.firewallModel}
+                aria-label={t.questionnaire.firewallModel}
                 value={formData.existingFirewallModel || ""}
                 onChange={(e) => handleChange("existingFirewallModel", e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs"
+                className={selectCls}
               />
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Firewall Age (Years)
+            <label className={labelCls}>
+              {t.questionnaire.firewallAge}
             </label>
             <input
               type="number"
               min="0"
               value={formData.firewallAgeYears}
               onChange={(e) => handleChange("firewallAgeYears", parseInt(e.target.value) || 0)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs"
+              className={selectCls}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Concurrent VPN Remote Users Needed
+            <label className={labelCls}>
+              {t.questionnaire.vpnUsers}
             </label>
             <input
               type="number"
               min="0"
               value={formData.concurrentVpnUsersNeeded}
               onChange={(e) => handleChange("concurrentVpnUsersNeeded", parseInt(e.target.value) || 0)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs"
+              className={selectCls}
             />
           </div>
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
-            Required Next-Gen Security Features
+            {t.questionnaire.ngsFeatures}
           </label>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
             {[
-              { id: "ANTIVIRUS_IPS", label: "Antivirus & IPS Intrusion Prevention" },
-              { id: "SSL_DEEP_INSPECTION", label: "SSL/TLS Deep Packet Inspection" },
-              { id: "APPLICATION_CONTROL", label: "Application Control & QoS" },
-              { id: "IPSEC_VPN", label: "IPsec Site-to-Site VPN" }
+              { id: "ANTIVIRUS_IPS", label: t.questionnaire.antivirusIps },
+              { id: "SSL_DEEP_INSPECTION", label: t.questionnaire.sslInspection },
+              { id: "APPLICATION_CONTROL", label: t.questionnaire.appControl },
+              { id: "IPSEC_VPN", label: t.questionnaire.ipsecVpn }
             ].map((feat) => {
               const checked = (formData.requiredSecurityCapabilities || []).includes(feat.id);
               return (
@@ -376,6 +383,7 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
                   type="button"
                   key={feat.id}
                   onClick={() => toggleFeature("requiredSecurityCapabilities", feat.id)}
+                  aria-pressed={checked}
                   className={`p-2.5 rounded-lg border text-left text-xs font-medium transition-colors ${
                     checked
                       ? "bg-rose-100 dark:bg-rose-950 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200"
@@ -393,13 +401,13 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
       <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-800">
         <div>
           {savedSuccess && (
-            <span className="flex items-center gap-1.5 text-xs text-emerald-600 font-semibold animate-in fade-in">
-              <CheckCircle2 className="w-4 h-4" /> Requirements saved successfully!
+            <span role="status" className="flex items-center gap-1.5 text-xs text-emerald-600 font-semibold animate-in fade-in">
+              <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {t.questionnaire.savedOk}
             </span>
           )}
         </div>
         <Button type="submit" variant="telecom" size="md">
-          <Save className="w-4 h-4" /> Save Questionnaire & Update Baseline
+          <Save className="w-4 h-4" aria-hidden="true" /> {t.questionnaire.saveBaseline}
         </Button>
       </div>
     </form>

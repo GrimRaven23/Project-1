@@ -290,7 +290,7 @@ export default function CustomersPage() {
                       className={field}
                       value={form.contactName}
                       onChange={(e) => setForm({ ...form, contactName: e.target.value })}
-                      placeholder="Full name"
+                      placeholder={t.customers.contactFullName}
                     />
                   </div>
                   <div>

@@ -83,7 +83,7 @@ export const Sidebar: React.FC = () => {
     <aside className="w-64 border-r border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex flex-col justify-between p-4 h-[calc(100vh-4rem)] sticky top-16">
       <div className="space-y-1">
         <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-          Workspaces
+          {t.sidebar.workspaces}
         </div>
         {navItems.map((item) => {
           if (item.permission && !hasPermission(item.permission)) {
@@ -123,11 +123,11 @@ export const Sidebar: React.FC = () => {
 
       <div className="rounded-xl bg-gradient-to-br from-blue-900 to-indigo-950 p-3.5 text-white shadow-sm border border-blue-800/50">
         <div className="flex items-center gap-2 mb-1.5">
-          <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span className="text-xs font-bold">ASVS 5.x Baseline</span>
+          <ShieldCheck className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+          <span className="text-xs font-bold">{t.sidebar.asvsTitle}</span>
         </div>
         <p className="text-[11px] text-blue-200 leading-snug">
-          Deterministic Rule Engine & Field-Level Access Control Active.
+          {t.sidebar.asvsDesc}
         </p>
       </div>
     </aside>

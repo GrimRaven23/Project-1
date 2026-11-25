@@ -6,7 +6,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth/auth-context";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, tr } from "@/lib/i18n/context";
 import { Shield, Lock, Send, CheckCircle2 } from "lucide-react";
 
 interface ExpertTriageModalProps {
@@ -32,7 +32,6 @@ export const ExpertTriageModal: React.FC<ExpertTriageModalProps> = ({
 }) => {
   const { currentUser, hasPermission } = useAuth();
   const { t } = useI18n();
-
   const [clientSafeRecommendation, setClientSafeRecommendation] = useState(
     request.response?.clientSafeRecommendation || ""
   );
@@ -59,8 +58,8 @@ export const ExpertTriageModal: React.FC<ExpertTriageModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Specialist Review: ${request.questionTitle}`}
-      description={`Case ${request.caseNumber} • ${request.customerName} • Domain: ${request.domain}`}
+      title={`${t.expert.reviewTitle} ${request.questionTitle}`}
+      description={`${t.expert.reviewDescription} ${request.caseNumber} • ${request.customerName} • ${t.expert.domainLabel}: ${tr(t.domains, request.domain)}`}
       maxWidth="2xl"
     >
       <div className="space-y-6">
@@ -68,11 +67,13 @@ export const ExpertTriageModal: React.FC<ExpertTriageModalProps> = ({
         <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <Badge domain={request.domain}>{request.domain}</Badge>
-              <Badge priority={request.priority}>{request.priority} PRIORITY</Badge>
+              <Badge domain={request.domain}>{tr(t.domains, request.domain)}</Badge>
+              <Badge priority={request.priority}>
+                {tr(t.priorities, request.priority)} {t.common.priority}
+              </Badge>
             </div>
             <span className="text-[11px] text-slate-500">
-              Requested by {request.requestedByUserName}
+              {t.expert.requestedBy} {request.requestedByUserName}
             </span>
           </div>
           <p className="text-xs text-slate-800 dark:text-slate-200 font-medium">
@@ -88,7 +89,7 @@ export const ExpertTriageModal: React.FC<ExpertTriageModalProps> = ({
               {t.expert.clientSafeSummary}
             </label>
             <p className="text-[11px] text-slate-500 mb-1.5">
-              This summary will be visible to commercial agents and included in technical offer drafts.
+              {t.expert.clientSafeHint}
             </p>
             <textarea
               rows={3}
@@ -126,7 +127,7 @@ export const ExpertTriageModal: React.FC<ExpertTriageModalProps> = ({
               />
             ) : (
               <div className="bg-rose-100/70 dark:bg-rose-900/50 p-3 rounded-lg text-xs font-mono text-rose-800 dark:text-rose-200">
-                [REDACTED: RESTRICTED TO DOMAIN SPECIALISTS & AUDITORS]
+                {t.expert.redacted}
               </div>
             )}
           </div>
@@ -134,14 +135,14 @@ export const ExpertTriageModal: React.FC<ExpertTriageModalProps> = ({
           {/* Technical Risks */}
           <div>
             <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
-              {t.expert.technicalRisks} (One per line)
+              {t.expert.technicalRisks} {t.expert.risksPerLine}
             </label>
             <textarea
               rows={2}
               disabled={!canEditExpertNotes}
               value={technicalRisks}
               onChange={(e) => setTechnicalRisks(e.target.value)}
-              placeholder="e.g. Certificate distribution required across Windows fleet..."
+              placeholder={t.expert.risksPlaceholder}
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -152,7 +153,7 @@ export const ExpertTriageModal: React.FC<ExpertTriageModalProps> = ({
             </Button>
             {canEditExpertNotes && (
               <Button type="submit" variant="telecom">
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                 {t.expert.submitRecommendation}
               </Button>
             )}

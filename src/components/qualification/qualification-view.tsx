@@ -4,7 +4,7 @@ import React from "react";
 import { SolutionCase, QualificationResult } from "@/core/domain/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, tr } from "@/lib/i18n/context";
 import {
   Sparkles,
   AlertTriangle,
@@ -60,9 +60,7 @@ export const QualificationView: React.FC<QualificationViewProps> = ({
             <h3 className="text-base font-bold">{t.qualification.deterministicEngine}</h3>
           </div>
           <p className="text-xs text-blue-200 max-w-2xl">
-            {qResult
-              ? qResult.summary[language]
-              : "Execute the deterministic rules engine to evaluate catalog eligibility, hardware replacement flags, and specialist expert routing."}
+            {qResult ? qResult.summary[language] : t.qualification.engineHint}
           </p>
         </div>
         <div className="flex items-center gap-2.5">
@@ -94,8 +92,8 @@ export const QualificationView: React.FC<QualificationViewProps> = ({
       {qResult?.missingInformationFlags && qResult.missingInformationFlags.length > 0 && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-4">
           <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold text-xs mb-2">
-            <AlertTriangle className="w-4 h-4" />
-            <span>Missing Information Required for Full Qualification</span>
+            <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+            <span>{t.qualification.missingInfo}</span>
           </div>
           <ul className="list-disc list-inside space-y-1 text-xs text-amber-900 dark:text-amber-200">
             {qResult.missingInformationFlags.map((flag, idx) => (
@@ -116,7 +114,7 @@ export const QualificationView: React.FC<QualificationViewProps> = ({
               <div>
                 <div className="flex items-start justify-between gap-3 mb-2">
                   <div className="flex items-center gap-2">
-                    <Badge domain={item.domain}>{item.domain.replace("_", " ")}</Badge>
+                    <Badge domain={item.domain}>{tr(t.domains, item.domain)}</Badge>
                     <span className="text-[11px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
                       {item.ruleCode}
                     </span>
@@ -124,7 +122,7 @@ export const QualificationView: React.FC<QualificationViewProps> = ({
                   <Badge status={item.status}>
                     <span className="flex items-center gap-1">
                       {getStatusIcon(item.status)}
-                      <span>{item.status.replace(/_/g, " ")}</span>
+                      <span>{tr(t.statuses, item.status)}</span>
                     </span>
                   </Badge>
                 </div>
@@ -153,7 +151,7 @@ export const QualificationView: React.FC<QualificationViewProps> = ({
               {item.requiresExpertEscalation && (
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                   <span className="text-xs font-semibold text-amber-600 flex items-center gap-1.5">
-                    <AlertCircle className="w-3.5 h-3.5" /> Specialist Authority Required
+                    <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> {t.qualification.specialistAuthority}
                   </span>
                   <Button
                     size="sm"
@@ -161,7 +159,7 @@ export const QualificationView: React.FC<QualificationViewProps> = ({
                     onClick={() => onEscalateExpert(item.domain)}
                     className="text-amber-700 border-amber-300 hover:bg-amber-50"
                   >
-                    <Send className="w-3.5 h-3.5" /> Escalate to {item.domain} Expert
+                    <Send className="w-3.5 h-3.5" aria-hidden="true" /> {t.qualification.escalateTo} {tr(t.domains, item.domain)} {t.qualification.expert}
                   </Button>
                 </div>
               )}
@@ -170,15 +168,15 @@ export const QualificationView: React.FC<QualificationViewProps> = ({
         </div>
       ) : (
         <div className="text-center py-12 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8">
-          <Sparkles className="w-10 h-10 text-blue-500 mx-auto mb-3 opacity-60" />
+          <Sparkles className="w-10 h-10 text-blue-500 mx-auto mb-3 opacity-60" aria-hidden="true" />
           <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Deterministic Engine Ready
+            {t.qualification.engineReady}
           </h4>
           <p className="text-xs text-slate-500 max-w-md mx-auto mb-4">
-            Click &quot;Run Qualification Engine&quot; to evaluate customer answers and hardware baseline against active telecom catalog rules.
+            {t.qualification.engineReadyHint}
           </p>
           <Button onClick={onRunQualification} variant="telecom" size="md">
-            <RefreshCw className="w-4 h-4" /> Run Qualification Now
+            <RefreshCw className="w-4 h-4" aria-hidden="true" /> {t.qualification.runNow}
           </Button>
         </div>
       )}

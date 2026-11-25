@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { ROLE_PERMISSIONS } from "@/core/security/rbac";
 import { UserRole } from "@/core/domain/types";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, tr } from "@/lib/i18n/context";
 import { useAuth } from "@/lib/auth/auth-context";
 import {
   Settings,
@@ -52,10 +52,11 @@ const ALL_ROLES: UserRole[] = [
   "AUDITOR_COMPLIANCE",
 ];
 
-const roleLabel = (r: string) => r.replace(/_/g, " ");
-
 export default function AdminPage() {
   const { t } = useI18n();
+  // Role display labels are translated with a humanised fallback for any
+  // value the dictionary doesn't cover.
+  const roleLabel = (r: string) => tr(t.roles, r);
   const { hasPermission, currentUser } = useAuth();
 
   // F-SEC-02: this page used to `import { SEED_USERS }`, which bundled the
@@ -138,10 +139,10 @@ export default function AdminPage() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setActionError(body.error ?? "Could not create the account.");
+        setActionError(body.error ?? t.admin.createRejected);
         return;
       }
-      setNotice(`Account created: ${body.data?.email ?? formEmail}`);
+      setNotice(`${t.admin.accountCreated} ${body.data?.email ?? formEmail}`);
       setFormName("");
       setFormEmail("");
       setFormDepartment("");
@@ -149,7 +150,7 @@ export default function AdminPage() {
       setFormRole("COMMERCIAL_AGENT");
       await refreshDirectory();
     } catch {
-      setActionError("Network error — the account was NOT created.");
+      setActionError(t.admin.networkCreate);
     } finally {
       setCreating(false);
     }
@@ -173,13 +174,13 @@ export default function AdminPage() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setActionError(body.error ?? "The update was rejected.");
+        setActionError(body.error ?? t.admin.updateRejected);
         return;
       }
       setNotice(successMessage);
       await refreshDirectory();
     } catch {
-      setActionError("Network error — the update was NOT applied.");
+      setActionError(t.admin.networkUpdate);
     } finally {
       setBusyId(null);
     }
@@ -208,7 +209,7 @@ export default function AdminPage() {
           {t.navigation.admin}
         </h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          Role-Based Access Control matrix, user directory, and security policy configuration.
+          {t.admin.subtitle}
         </p>
       </div>
 
@@ -234,11 +235,10 @@ export default function AdminPage() {
       {canManageUsers && (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-4">
           <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <UserPlus className="w-4 h-4 text-blue-600" /> Provision New Account
+            <UserPlus className="w-4 h-4 text-blue-600" aria-hidden="true" /> {t.admin.provisionTitle}
           </h3>
           <p className="text-[11px] text-slate-500">
-            Accounts are created here and granted a role from the RBAC matrix below. Passwords
-            must be at least 12 characters and are stored as bcrypt hashes.
+            {t.admin.provisionHint}
           </p>
 
           <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -247,7 +247,7 @@ export default function AdminPage() {
                 htmlFor="admin-create-name"
                 className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
               >
-                Full name *
+                {t.admin.labelFullName}
               </label>
               <input
                 id="admin-create-name"
@@ -255,7 +255,7 @@ export default function AdminPage() {
                 required
                 autoComplete="off"
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                placeholder="e.g. Jane Doe"
+                placeholder={t.admin.phName}
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
               />
@@ -266,7 +266,7 @@ export default function AdminPage() {
                 htmlFor="admin-create-email"
                 className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
               >
-                Email *
+                {t.admin.labelEmail}
               </label>
               <input
                 id="admin-create-email"
@@ -285,7 +285,7 @@ export default function AdminPage() {
                 htmlFor="admin-create-department"
                 className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
               >
-                Department *
+                {t.admin.labelDepartment}
               </label>
               <input
                 id="admin-create-department"
@@ -293,7 +293,7 @@ export default function AdminPage() {
                 required
                 autoComplete="off"
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                placeholder="e.g. Sales"
+                placeholder={t.admin.phDepartment}
                 value={formDepartment}
                 onChange={(e) => setFormDepartment(e.target.value)}
               />
@@ -304,7 +304,7 @@ export default function AdminPage() {
                 htmlFor="admin-create-role"
                 className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
               >
-                Role *
+                {t.admin.labelRole}
               </label>
               <select
                 id="admin-create-role"
@@ -325,7 +325,7 @@ export default function AdminPage() {
                 htmlFor="admin-create-password"
                 className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
               >
-                Temporary password *
+                {t.admin.labelPassword}
               </label>
               <input
                 id="admin-create-password"
@@ -334,7 +334,7 @@ export default function AdminPage() {
                 minLength={12}
                 autoComplete="new-password"
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                placeholder="Minimum 12 characters"
+                placeholder={t.admin.phPassword}
                 value={formPassword}
                 onChange={(e) => setFormPassword(e.target.value)}
               />
@@ -347,11 +347,11 @@ export default function AdminPage() {
                 className="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900"
               >
                 {creating ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <UserPlus className="w-3.5 h-3.5" />
+                  <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                Create account
+                {t.admin.createAccount}
               </button>
             </div>
           </form>
@@ -361,15 +361,15 @@ export default function AdminPage() {
       {/* User Directory — live data from /api/admin/users (RBAC-enforced) */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-4">
         <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-          <Users className="w-4 h-4 text-blue-600" /> Enterprise User Directory
+          <Users className="w-4 h-4 text-blue-600" aria-hidden="true" /> {t.admin.directoryTitle}
           {directoryState === "ready" && directory && (
             <span className="text-slate-400 font-normal">({directory.length})</span>
           )}
         </h3>
 
         {directoryState === "loading" && (
-          <div className="py-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
-            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading accounts...
+          <div role="status" className="py-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> {t.admin.loading}
           </div>
         )}
 
@@ -377,8 +377,7 @@ export default function AdminPage() {
           <div className="py-8 text-center space-y-1.5">
             <Lock className="w-4 h-4 mx-auto text-slate-300" aria-hidden="true" />
             <p className="text-xs text-slate-400">
-              The user directory requires the <code>admin:manage_users</code> permission
-              (Super Admin / Platform Admin).
+              {t.admin.deniedA} <code>admin:manage_users</code> {t.admin.deniedB}
             </p>
           </div>
         )}
@@ -388,12 +387,12 @@ export default function AdminPage() {
             role="alert"
             className="py-8 text-center text-xs text-rose-600 dark:text-rose-400 flex items-center justify-center gap-2"
           >
-            <AlertCircle className="w-3.5 h-3.5" /> Could not load the account directory. Please retry.
+            <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> {t.admin.directoryError}
           </div>
         )}
 
         {directoryState === "ready" && (directory?.length ?? 0) === 0 && (
-          <div className="py-8 text-center text-xs text-slate-400">No accounts found.</div>
+          <div className="py-8 text-center text-xs text-slate-400">{t.admin.emptyDirectory}</div>
         )}
 
         {directoryState === "ready" && directory && directory.length > 0 && (
@@ -412,7 +411,7 @@ export default function AdminPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{u.name}</span>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 shrink-0">
-                      {u.role}
+                      {tr(t.roles, u.role)}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500">{u.email}</p>
@@ -420,7 +419,7 @@ export default function AdminPage() {
                     <p className="text-[10px] text-slate-400 font-semibold">{u.department}</p>
                     {!u.isActive && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                        INACTIVE
+                        {t.admin.inactive}
                       </span>
                     )}
                   </div>
@@ -428,11 +427,11 @@ export default function AdminPage() {
                   {!isSelf && (
                     <div className="pt-2 mt-1 border-t border-slate-200 dark:border-slate-700 flex items-center gap-2">
                       <label htmlFor={`role-${u.id}`} className="sr-only">
-                        Role for {u.name}
+                        {t.admin.roleFor} {u.name}
                       </label>
                       <select
                         id={`role-${u.id}`}
-                        aria-label={`Role for ${u.name}`}
+                        aria-label={`${t.admin.roleFor} ${u.name}`}
                         className="flex-1 min-w-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                         value={u.role}
                         disabled={busy}
@@ -442,7 +441,7 @@ export default function AdminPage() {
                           void patchUser(
                             u.id,
                             { role: nextRole },
-                            `Role of ${u.email} changed to ${roleLabel(nextRole)}`
+                            `${t.admin.roleUpdated} ${u.email} → ${roleLabel(nextRole)}`
                           );
                         }}
                       >
@@ -455,14 +454,12 @@ export default function AdminPage() {
                       <button
                         type="button"
                         disabled={busy}
-                        aria-label={`${u.isActive ? "Deactivate" : "Activate"} ${u.email}`}
+                        aria-label={`${u.isActive ? t.admin.deactivate : t.admin.activate} ${u.email}`}
                         onClick={() =>
                           void patchUser(
                             u.id,
                             { isActive: !u.isActive },
-                            u.isActive
-                              ? `${u.email} deactivated`
-                              : `${u.email} activated`
+                            `${u.email} ${u.isActive ? t.admin.deactivated : t.admin.activated}`
                           )
                         }
                         className={
@@ -471,7 +468,7 @@ export default function AdminPage() {
                             : "shrink-0 rounded-lg border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[11px] font-semibold px-2 py-1 disabled:opacity-60"
                         }
                       >
-                        {busy ? "…" : u.isActive ? "Deactivate" : "Activate"}
+                        {busy ? "…" : u.isActive ? t.admin.deactivate : t.admin.activate}
                       </button>
                     </div>
                   )}
@@ -485,15 +482,16 @@ export default function AdminPage() {
       {/* RBAC Matrix */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-4">
         <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-          <Shield className="w-4 h-4 text-purple-600" /> Active RBAC Permission Matrix
+          <Shield className="w-4 h-4 text-purple-600" aria-hidden="true" /> {t.admin.matrixTitle}
         </h3>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
+            <caption className="sr-only">{t.admin.matrixTitle}</caption>
             <thead className="bg-slate-50 dark:bg-slate-800 border-b text-slate-500 font-semibold uppercase">
               <tr>
-                <th className="py-2.5 px-3">Resource Permission</th>
+                <th scope="col" className="py-2.5 px-3">{t.admin.colPermission}</th>
                 {ALL_ROLES.map((r) => (
-                  <th key={r} className="py-2.5 px-2 text-center text-[10px]">
+                  <th key={r} scope="col" className="py-2.5 px-2 text-center text-[10px]">
                     {roleLabel(r)}
                   </th>
                 ))}
@@ -509,7 +507,7 @@ export default function AdminPage() {
                       <td key={r} className="py-2 px-2 text-center">
                         {has ? (
                           <span className="inline-flex p-1 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                            <Check className="w-3 h-3" />
+                            <Check className="w-3 h-3" aria-hidden="true" />
                           </span>
                         ) : (
                           <span className="text-slate-300 dark:text-slate-700">-</span>

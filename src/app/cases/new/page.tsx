@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Customer, Site } from "@/core/domain/types";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth/auth-context";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, tr } from "@/lib/i18n/context";
 import { apiGet, apiSend, ApiError } from "@/lib/api/client";
 import {
   ArrowLeft,
@@ -67,7 +67,7 @@ export default function NewCasePage() {
         setCustomers(res.data || []);
         if (res.data?.length) setSelectedCustomerId(res.data[0].id);
       } catch (err) {
-        if (!cancelled) setLoadError(err instanceof ApiError ? err.message : "Failed to load customers");
+        if (!cancelled) setLoadError(err instanceof ApiError ? err.message : t.caseNew.loadCustomersError);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -75,7 +75,7 @@ export default function NewCasePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t.caseNew.loadCustomersError]);
 
   const loadSites = useCallback(async (customerId: string) => {
     if (!customerId) {
@@ -157,7 +157,7 @@ export default function NewCasePage() {
 
       router.push(`/cases/${res.data.id}`);
     } catch (err) {
-      setSubmitError(err instanceof ApiError ? err.message : "Failed to create case");
+      setSubmitError(err instanceof ApiError ? err.message : t.caseNew.createError);
       setSubmitting(false);
     }
   };
@@ -168,8 +168,8 @@ export default function NewCasePage() {
 
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto py-16 flex items-center justify-center gap-2 text-sm text-slate-400">
-        <Loader2 className="w-4 h-4 animate-spin" /> Loading…
+      <div role="status" className="max-w-2xl mx-auto py-16 flex items-center justify-center gap-2 text-sm text-slate-400">
+        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t.common.loading}
       </div>
     );
   }
@@ -177,7 +177,7 @@ export default function NewCasePage() {
   if (!canCreate) {
     return (
       <div className="max-w-2xl mx-auto py-16 text-center text-sm text-slate-500">
-        Your role does not have permission to create solution cases.
+        {t.caseNew.noPermission}
       </div>
     );
   }
@@ -194,11 +194,11 @@ export default function NewCasePage() {
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 shadow-xs space-y-6">
         <div>
           <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <PlusCircle className="w-5 h-5 text-blue-600" />
-            Initialize New Customer Solution Case
+            <PlusCircle className="w-5 h-5 text-blue-600" aria-hidden="true" />
+            {t.caseNew.title}
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Create an intake workspace to capture multi-site requirements and launch qualification.
+            {t.caseNew.subtitle}
           </p>
         </div>
 
@@ -211,41 +211,43 @@ export default function NewCasePage() {
 
         {customers.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center space-y-3">
-            <Building2 className="w-8 h-8 text-slate-300 mx-auto" />
+            <Building2 className="w-8 h-8 text-slate-300 mx-auto" aria-hidden="true" />
             <p className="text-xs text-slate-500">
-              You need a customer account before you can open a solution case.
+              {t.caseNew.needCustomer}
             </p>
             <Link href="/customers">
               <Button variant="primary" size="sm">
-                <PlusCircle className="w-4 h-4" /> Create a Customer First
+                <PlusCircle className="w-4 h-4" aria-hidden="true" /> {t.caseNew.createCustomerFirst}
               </Button>
             </Link>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className={label}>Select Enterprise Customer Account</label>
+              <label htmlFor="new-case-customer" className={label}>{t.caseNew.selectCustomer}</label>
               <select
+                id="new-case-customer"
                 value={selectedCustomerId}
                 onChange={(e) => setSelectedCustomerId(e.target.value)}
                 className={field}
               >
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.companyName} ({c.sirenOrVat}) • {c.industrySegment}
+                    {c.companyName} ({c.sirenOrVat}) • {tr(t.segments, c.industrySegment)}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className={label}>Case / Project Title *</label>
+              <label htmlFor="new-case-title" className={label}>{t.caseNew.caseTitle}</label>
               <input
+                id="new-case-title"
                 type="text"
                 required
                 minLength={3}
                 maxLength={200}
-                placeholder="e.g. Multi-Site Fiber, Cloud PBX & Security Modernization"
+                placeholder={t.caseNew.titlePlaceholder}
                 value={caseTitle}
                 onChange={(e) => setCaseTitle(e.target.value)}
                 className={field}
@@ -254,22 +256,24 @@ export default function NewCasePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className={label}>Commercial Deal Priority</label>
+                <label htmlFor="new-case-priority" className={label}>{t.caseNew.priorityLabel}</label>
                 <select
+                  id="new-case-priority"
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as (typeof PRIORITIES)[number])}
                   className={field}
                 >
                   {PRIORITIES.map((p) => (
                     <option key={p} value={p}>
-                      {p === "URGENT" ? "Urgent (SLA 24h)" : p}
+                      {p === "URGENT" ? t.caseNew.urgentSla : tr(t.priorities, p)}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className={label}>Information Classification</label>
+                <label htmlFor="new-case-classification" className={label}>{t.caseNew.classificationLabel}</label>
                 <select
+                  id="new-case-classification"
                   value={classification}
                   onChange={(e) =>
                     setClassification(e.target.value as (typeof CLASSIFICATIONS)[number])
@@ -278,7 +282,7 @@ export default function NewCasePage() {
                 >
                   {CLASSIFICATIONS.map((c) => (
                     <option key={c} value={c}>
-                      {c.replace(/_/g, " ")}
+                      {tr(t.classifications, c)}
                     </option>
                   ))}
                 </select>
@@ -288,19 +292,18 @@ export default function NewCasePage() {
             {/* Sites */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className={label}>Sites in Scope</label>
+                <label htmlFor="new-case-sites" className={label}>{t.caseNew.sitesInScope}</label>
                 <Link
                   href="/customers"
                   className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1"
                 >
-                  <Plus className="w-3 h-3" /> Manage Sites
+                  <Plus className="w-3 h-3" aria-hidden="true" /> {t.caseNew.manageSites}
                 </Link>
               </div>
               {sites.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 text-xs text-slate-500 flex items-center gap-2">
-                  <Info className="w-4 h-4" />
-                  No registered sites for this customer yet. Sites drive Wi-Fi density and fibre
-                  eligibility, so add them for an accurate qualification.
+                  <Info className="w-4 h-4" aria-hidden="true" />
+                  {t.caseNew.noSites}
                 </div>
               ) : (
                 <div className="space-y-1.5">
@@ -319,10 +322,10 @@ export default function NewCasePage() {
                         onChange={() => toggleSite(s.id)}
                         className="rounded border-slate-300"
                       />
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                      <MapPin className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
                       <span className="text-xs text-slate-700 dark:text-slate-300">
                         <span className="font-semibold">{s.siteName}</span> — {s.city},{" "}
-                        {s.country} • {s.areaSquareMeters} m² • {s.totalStaffCount} staff
+                        {s.country} • {s.areaSquareMeters} m² • {s.totalStaffCount} {t.caseNew.staffUnit}
                       </span>
                     </label>
                   ))}
@@ -333,13 +336,14 @@ export default function NewCasePage() {
             {/* Questionnaire */}
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
               <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                Qualification Intake
+                {t.caseNew.intakeLabel}
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className={label}>Telephony Endpoints</label>
+                  <label htmlFor="new-case-endpoints" className={label}>{t.caseNew.telephonyEndpoints}</label>
                   <input
+                    id="new-case-endpoints"
                     type="number"
                     min={0}
                     max={100000}
@@ -349,21 +353,23 @@ export default function NewCasePage() {
                   />
                 </div>
                 <div>
-                  <label className={label}>Guaranteed Repair (GTR)</label>
+                  <label htmlFor="new-case-gtr" className={label}>{t.caseNew.gtrLabel}</label>
                   <select
+                    id="new-case-gtr"
                     value={gtrHours}
                     onChange={(e) => setGtrHours(Number(e.target.value) as 4 | 8 | 24 | 48)}
                     className={field}
                   >
-                    <option value={4}>4 hours</option>
-                    <option value={8}>8 hours</option>
-                    <option value={24}>24 hours</option>
-                    <option value={48}>48 hours</option>
+                    <option value={4}>{t.caseNew.hours4}</option>
+                    <option value={8}>{t.caseNew.hours8}</option>
+                    <option value={24}>{t.caseNew.hours24}</option>
+                    <option value={48}>{t.caseNew.hours48}</option>
                   </select>
                 </div>
                 <div>
-                  <label className={label}>Desired Download (Mbps)</label>
+                  <label htmlFor="new-case-down" className={label}>{t.caseNew.desiredDown}</label>
                   <input
+                    id="new-case-down"
                     type="number"
                     min={0}
                     value={desiredDown}
@@ -372,8 +378,9 @@ export default function NewCasePage() {
                   />
                 </div>
                 <div>
-                  <label className={label}>Desired Upload (Mbps)</label>
+                  <label htmlFor="new-case-up" className={label}>{t.caseNew.desiredUp}</label>
                   <input
+                    id="new-case-up"
                     type="number"
                     min={0}
                     value={desiredUp}
@@ -384,11 +391,11 @@ export default function NewCasePage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <Toggle checked={hasLegacyIsdn} onChange={setHasLegacyIsdn} label="Legacy ISDN T0/T2" />
-                <Toggle checked={cellularBackup} onChange={setCellularBackup} label="4G/5G failover backup" />
-                <Toggle checked={wifiRequired} onChange={setWifiRequired} label="Wi-Fi coverage required" />
-                <Toggle checked={firewallRequired} onChange={setFirewallRequired} label="Next-Gen Firewall" />
-                <Toggle checked={sslInspection} onChange={setSslInspection} label="SSL deep inspection" />
+                <Toggle checked={hasLegacyIsdn} onChange={setHasLegacyIsdn} label={t.caseNew.togIsdn} />
+                <Toggle checked={cellularBackup} onChange={setCellularBackup} label={t.caseNew.togBackup} />
+                <Toggle checked={wifiRequired} onChange={setWifiRequired} label={t.caseNew.togWifi} />
+                <Toggle checked={firewallRequired} onChange={setFirewallRequired} label={t.caseNew.togFirewall} />
+                <Toggle checked={sslInspection} onChange={setSslInspection} label={t.caseNew.togSsl} />
               </div>
             </div>
 
@@ -407,11 +414,11 @@ export default function NewCasePage() {
               </Link>
               <Button type="submit" variant="telecom" disabled={submitting}>
                 {submitting ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Check className="w-4 h-4" />
+                  <Check className="w-4 h-4" aria-hidden="true" />
                 )}{" "}
-                Create Case Workspace
+                {t.caseNew.createCase}
               </Button>
             </div>
           </form>

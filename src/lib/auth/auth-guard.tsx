@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useI18n } from "@/lib/i18n/context";
 
 /**
  * Client-side session gate for the authenticated shell.
@@ -14,6 +15,7 @@ import { useAuth } from "@/lib/auth/auth-context";
  */
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
+  const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -31,8 +33,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-100 dark:bg-slate-950">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-blue-500/30 border-t-blue-500 rounded-full animate-spin" />
-          <p className="text-xs text-slate-500">Verifying session…</p>
+          <div className="w-8 h-8 border-2 border-blue-500/30 border-t-blue-500 rounded-full animate-spin" role="status" aria-label={t.common.verifyingSession} />
+          <p className="text-xs text-slate-500" role="status">{t.common.verifyingSession}</p>
         </div>
       </div>
     );
