@@ -3,20 +3,17 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { SolutionCase, DynamicQuestionnaireAnswer, ExpertRequest, AuditLogEntry } from "@/core/domain/types";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { QuestionnaireForm } from "@/components/forms/questionnaire-form";
 import { QualificationView } from "@/components/qualification/qualification-view";
-import { ExpertTriageModal } from "@/components/experts/expert-triage-modal";
-import { BomTable } from "@/components/bom/bom-table";
-import { OfferView } from "@/components/offers/offer-view";
-import { CaseTimeline } from "@/components/cases/case-timeline";
 import { useAuth } from "@/lib/auth/auth-context";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, tr } from "@/lib/i18n/context";
 import { computeCaseCompleteness } from "@/core/case/completeness";
 import { apiGet, apiSend, ApiError } from "@/lib/api/client";
+import { formatCurrency } from "@/lib/utils";
 import {
   ArrowLeft,
   Building2,
@@ -27,10 +24,49 @@ import {
   FileSpreadsheet,
   FileText,
   History,
+  FileDown,
   AlertCircle,
   Loader2,
   Plus
 } from "lucide-react";
+
+/**
+ * Heavy tab panels are split out of the main case-workspace chunk: they are
+ * only needed once their tab opens (perf: the default Qualification tab still
+ * loads statically with the page).
+ */
+function TabSpinner() {
+  return (
+    <div role="status" className="py-10 flex items-center justify-center">
+      <Loader2 className="w-5 h-5 animate-spin text-slate-400" aria-hidden="true" />
+    </div>
+  );
+}
+
+const QuestionnaireForm = dynamic(
+  () => import("@/components/forms/questionnaire-form").then((m) => m.QuestionnaireForm),
+  { ssr: false, loading: () => <TabSpinner /> }
+);
+const BomTable = dynamic(
+  () => import("@/components/bom/bom-table").then((m) => m.BomTable),
+  { ssr: false, loading: () => <TabSpinner /> }
+);
+const OfferView = dynamic(
+  () => import("@/components/offers/offer-view").then((m) => m.OfferView),
+  { ssr: false, loading: () => <TabSpinner /> }
+);
+const CaseTimeline = dynamic(
+  () => import("@/components/cases/case-timeline").then((m) => m.CaseTimeline),
+  { ssr: false, loading: () => <TabSpinner /> }
+);
+const DocumentUploader = dynamic(
+  () => import("@/components/documents/document-uploader").then((m) => m.DocumentUploader),
+  { ssr: false, loading: () => <TabSpinner /> }
+);
+const ExpertTriageModal = dynamic(
+  () => import("@/components/experts/expert-triage-modal").then((m) => m.ExpertTriageModal),
+  { ssr: false, loading: () => <TabSpinner /> }
+);
 
 export default function CaseDetailPage() {
   const params = useParams();
@@ -44,6 +80,7 @@ export default function CaseDetailPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [docError, setDocError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("qualification");
   const [selectedExpertRequest, setSelectedExpertRequest] = useState<ExpertRequest | null>(null);
   const [isQualifying, setIsQualifying] = useState(false);
@@ -53,6 +90,8 @@ export default function CaseDetailPage() {
   const canCreateOffer = hasPermission("offers:create");
   const canEscalate = hasPermission("expert_requests:create");
   const canViewAudit = hasPermission("audit:view");
+  const canUploadDocs = hasPermission("documents:upload");
+  const canViewDocs = canUploadDocs || hasPermission("documents:download");
 
   const loadCase = useCallback(async () => {
     if (!caseId) return;
@@ -62,11 +101,11 @@ export default function CaseDetailPage() {
       const res = await apiGet<{ data: SolutionCase }>(`/api/cases/${caseId}`);
       setSolutionCase(res.data);
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : "Failed to load case");
+      setLoadError(err instanceof ApiError ? err.message : t.case.loadError);
     } finally {
       setLoading(false);
     }
-  }, [caseId]);
+  }, [caseId, t.case.loadError]);
 
   const loadAudit = useCallback(async () => {
     if (!caseId || !canViewAudit) return;
@@ -97,7 +136,7 @@ export default function CaseDetailPage() {
       else await loadCase();
       await loadAudit();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Action failed");
+      setActionError(err instanceof ApiError ? err.message : t.case.actionFailed);
     }
   };
 
@@ -178,10 +217,94 @@ export default function CaseDetailPage() {
     );
   };
 
+  /** Attach document metadata to the case (POST /api/cases/[id]/documents). */
+  const handleUploadDocument = async (file: File) => {
+    if (!solutionCase) return;
+    setDocError(null);
+    try {
+      const res = await apiSend<{ data: unknown; updatedCase: SolutionCase }>(
+        `/api/cases/${solutionCase.id}/documents`,
+        "POST",
+        { fileName: file.name, fileSizeBytes: file.size, mimeType: file.type || undefined }
+      );
+      if (res.updatedCase) setSolutionCase(res.updatedCase);
+      else await loadCase();
+    } catch (err) {
+      setDocError(err instanceof ApiError ? err.message : t.documents.attachFailed);
+    }
+  };
+
+  /**
+   * "Create a document": generate a self-contained case brief (HTML, opens in
+   * any browser and prints to PDF) from the live case data — no server round
+   * trip, no external service, works offline.
+   */
+  const handleDownloadBrief = () => {
+    if (!solutionCase) return;
+    const comp = computeCaseCompleteness(solutionCase);
+    const offers = solutionCase.offers || [];
+    const rows: Array<[string, string]> = [
+      [t.case.caseNumber, solutionCase.caseNumber],
+      [t.case.title, solutionCase.title],
+      [t.case.customer, solutionCase.customer?.companyName ?? "—"],
+      [t.case.commercialOwner, solutionCase.assignedCommercialName ?? "—"],
+      [t.case.currentLifecycleState, tr(t.statuses, solutionCase.lifecycleState)],
+      [t.common.priority, tr(t.priorities, solutionCase.priority)],
+      [t.case.caseCompleteness, `${comp.percentage}%`],
+      [t.case.sites, String((solutionCase.sites || []).length)],
+      [t.case.existingAssets, String((solutionCase.existingAssets || []).length)],
+      [t.case.bom, String((solutionCase.bomItems || []).length)],
+      [
+        t.case.commercialOffer,
+        offers.length > 0 ? formatCurrency(offers[0].totalCapexEur, language) : "—"
+      ]
+    ];
+    const esc = (s: string) =>
+      s
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const html = `<!DOCTYPE html>
+<html lang="${language}">
+<head>
+<meta charset="utf-8" />
+<title>${esc(t.case.briefTitle)} — ${esc(solutionCase.caseNumber)}</title>
+<style>
+  body { font-family: Georgia, 'Times New Roman', serif; margin: 40px auto; max-width: 800px; color: #0f172a; }
+  h1 { font-size: 22px; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; }
+  .sub { color: #334155; font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #cbd5e1; font-size: 14px; }
+  th { width: 38%; color: #334155; background: #f1f5f9; }
+  footer { margin-top: 28px; font-size: 12px; color: #64748b; }
+  @media print { body { margin: 0; } }
+</style>
+</head>
+<body>
+<h1>${esc(t.case.briefTitle)}</h1>
+<p class="sub"><strong>${esc(solutionCase.caseNumber)}</strong> — ${esc(solutionCase.title)}</p>
+<table>
+${rows.map(([k, v]) => `  <tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("\n")}
+</table>
+<footer>${esc(t.common.allRightsReserved)}</footer>
+</body>
+</html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${solutionCase.caseNumber}-brief.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   if (loading) {
     return (
-      <div className="py-20 flex items-center justify-center gap-2 text-sm text-slate-400">
-        <Loader2 className="w-4 h-4 animate-spin" /> Loading case…
+      <div role="status" className="py-20 flex items-center justify-center gap-2 text-sm text-slate-500">
+        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t.case.loadingCase}
       </div>
     );
   }
@@ -189,12 +312,12 @@ export default function CaseDetailPage() {
   if (loadError || !solutionCase) {
     return (
       <div className="text-center py-20 space-y-3">
-        <p className="text-sm text-rose-600 flex items-center justify-center gap-2">
-          <AlertCircle className="w-4 h-4" /> {loadError || "Case not found."}
+        <p role="alert" className="text-sm text-rose-600 flex items-center justify-center gap-2">
+          <AlertCircle className="w-4 h-4" aria-hidden="true" /> {loadError || t.case.caseNotFound}
         </p>
         <Link href="/cases">
           <Button variant="outline" size="sm">
-            <ArrowLeft className="w-4 h-4" /> Back to Cases
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t.case.backToCases}
           </Button>
         </Link>
       </div>
@@ -205,6 +328,7 @@ export default function CaseDetailPage() {
   const existingAssets = solutionCase.existingAssets || [];
   const expertRequests = solutionCase.expertRequests || [];
   const bomItems = solutionCase.bomItems || [];
+  const documents = solutionCase.documents || [];
   // §24 completeness: section states computed from real case contents; the
   // percentage shown is derived from them (never entered or trusted).
   const completeness = computeCaseCompleteness(solutionCase);
@@ -217,19 +341,21 @@ export default function CaseDetailPage() {
           href="/cases"
           className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1.5"
         >
-          <ArrowLeft className="w-4 h-4" /> Back to Cases
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t.case.backToCases}
         </Link>
         <div className="flex items-center gap-2">
           <Badge status={solutionCase.lifecycleState}>
-            {solutionCase.lifecycleState.replace(/_/g, " ")}
+            {tr(t.statuses, solutionCase.lifecycleState)}
           </Badge>
-          <Badge priority={solutionCase.priority}>{solutionCase.priority} PRIORITY</Badge>
+          <Badge priority={solutionCase.priority}>
+            {tr(t.priorities, solutionCase.priority)} {t.common.priority}
+          </Badge>
         </div>
       </div>
 
       {actionError && (
-        <div className="rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 p-3 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+        <div role="alert" className="rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 p-3 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
           <span>{actionError}</span>
         </div>
       )}
@@ -242,49 +368,59 @@ export default function CaseDetailPage() {
               <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded border border-blue-200 dark:border-blue-900">
                 {solutionCase.caseNumber}
               </span>
-              <span className="text-xs text-slate-400">• v{solutionCase.version}</span>
+              <span className="text-xs text-slate-500" aria-hidden="true">•</span>
+              <span className="text-xs text-slate-500">
+                {t.common.version} {solutionCase.version}
+              </span>
             </div>
             <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
               {solutionCase.title}
             </h1>
           </div>
 
-          {canRunQualification && (
-            <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3">
+            {canViewDocs && (
+              <Button onClick={handleDownloadBrief} variant="outline" size="md">
+                <FileDown className="w-4 h-4" aria-hidden="true" /> {t.case.generateBrief}
+              </Button>
+            )}
+            {canRunQualification && (
               <Button onClick={handleRunQualification} disabled={isQualifying} variant="telecom" size="md">
                 {isQualifying ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Sparkles className="w-4 h-4" />
+                  <Sparkles className="w-4 h-4" aria-hidden="true" />
                 )}{" "}
-                Run Qualification
+                {t.case.runQualification}
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Customer & Sites Summary Ribbon */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
           <div>
-            <p className="text-slate-400 text-[11px]">Customer Account</p>
+            <p className="text-slate-500 text-[11px]">{t.case.customerAccount}</p>
             <p className="font-bold text-slate-800 dark:text-slate-200">
               {solutionCase.customer?.companyName}
             </p>
           </div>
           <div>
-            <p className="text-slate-400 text-[11px]">Commercial Owner</p>
+            <p className="text-slate-500 text-[11px]">{t.case.commercialOwner}</p>
             <p className="font-bold text-slate-800 dark:text-slate-200">
               {solutionCase.assignedCommercialName}
             </p>
           </div>
           <div>
-            <p className="text-slate-400 text-[11px]">Sites Connected</p>
-            <p className="font-bold text-slate-800 dark:text-slate-200">{sites.length} Sites</p>
+            <p className="text-slate-500 text-[11px]">{t.case.sitesConnected}</p>
+            <p className="font-bold text-slate-800 dark:text-slate-200">
+              {sites.length} {t.dashboard.sitesUnit}
+            </p>
           </div>
           <div>
-            <p className="text-slate-400 text-[11px]">Hardware Baseline</p>
+            <p className="text-slate-500 text-[11px]">{t.case.hardwareBaseline}</p>
             <p className="font-bold text-slate-800 dark:text-slate-200">
-              {existingAssets.length} Assets
+              {existingAssets.length} {t.case.assetsCount}
             </p>
           </div>
         </div>
@@ -294,11 +430,12 @@ export default function CaseDetailPage() {
             percentage is derived from the sections shown below. */}
         <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
           <div className="flex items-center justify-between">
-            <p className="text-slate-400 text-[11px] font-semibold uppercase tracking-wide">
-              Case Completeness
+            <p className="text-slate-500 text-[11px] font-semibold uppercase tracking-wide">
+              {t.case.caseCompleteness}
             </p>
             <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
-              {completeness.percentage}% · {completeness.completeCount}/{completeness.totalSections} sections
+              {completeness.percentage}% · {completeness.completeCount}/{completeness.totalSections}{" "}
+              {t.case.sectionsUnit}
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -351,19 +488,22 @@ export default function CaseDetailPage() {
 
       {/* Main Multi-Domain Tabs */}
       <Tabs defaultValue="qualification" value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-3 sm:grid-cols-7 w-full p-1.5 h-auto">
-          <TabsTrigger value="qualification" icon={<Sparkles className="w-4 h-4" />}>
-            Qualification
+        <TabsList
+          className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-8 w-full p-1.5 h-auto"
+          aria-label={t.case.qualification}
+        >
+          <TabsTrigger value="qualification" icon={<Sparkles className="w-4 h-4" aria-hidden="true" />}>
+            {t.case.tabQualification}
           </TabsTrigger>
-          <TabsTrigger value="requirements" icon={<Phone className="w-4 h-4" />}>
-            Intake
+          <TabsTrigger value="requirements" icon={<Phone className="w-4 h-4" aria-hidden="true" />}>
+            {t.case.tabIntake}
           </TabsTrigger>
-          <TabsTrigger value="assets" icon={<Shield className="w-4 h-4" />}>
-            Assets & Sites
+          <TabsTrigger value="assets" icon={<Shield className="w-4 h-4" aria-hidden="true" />}>
+            {t.case.tabAssets}
           </TabsTrigger>
           <TabsTrigger
             value="experts"
-            icon={<Headphones className="w-4 h-4" />}
+            icon={<Headphones className="w-4 h-4" aria-hidden="true" />}
             badge={
               expertRequests.length > 0 ? (
                 <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px]">
@@ -372,16 +512,21 @@ export default function CaseDetailPage() {
               ) : undefined
             }
           >
-            Specialists
+            {t.case.tabSpecialists}
           </TabsTrigger>
-          <TabsTrigger value="bom" icon={<FileSpreadsheet className="w-4 h-4" />}>
-            BOM ({bomItems.length})
+          <TabsTrigger value="bom" icon={<FileSpreadsheet className="w-4 h-4" aria-hidden="true" />}>
+            {t.case.tabBom} ({bomItems.length})
           </TabsTrigger>
-          <TabsTrigger value="offers" icon={<FileText className="w-4 h-4" />}>
-            Offer Draft
+          <TabsTrigger value="offers" icon={<FileText className="w-4 h-4" aria-hidden="true" />}>
+            {t.case.tabOffers}
           </TabsTrigger>
-          <TabsTrigger value="timeline" icon={<History className="w-4 h-4" />}>
-            Audit Log
+          {canViewDocs && (
+            <TabsTrigger value="documents" icon={<FileText className="w-4 h-4" aria-hidden="true" />}>
+              {t.documents.tabLabel} ({documents.length})
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="timeline" icon={<History className="w-4 h-4" aria-hidden="true" />}>
+            {t.case.tabAudit}
           </TabsTrigger>
         </TabsList>
 
@@ -399,9 +544,9 @@ export default function CaseDetailPage() {
         {/* Tab 2: Dynamic Questionnaire */}
         <TabsContent value="requirements">
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs">
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">
-              Structured Customer Requirements Intake
-            </h3>
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">
+              {t.case.structuredRequirements}
+            </h2>
             <QuestionnaireForm
               initialData={solutionCase.questionnaire}
               onSave={handleSaveQuestionnaire}
@@ -414,14 +559,12 @@ export default function CaseDetailPage() {
           <div className="space-y-6">
             {/* Sites */}
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-4">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-blue-600" />
-                Customer Sites & Topography ({sites.length})
-              </h3>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-blue-600" aria-hidden="true" />
+                {t.case.sitesHeading} ({sites.length})
+              </h2>
               {sites.length === 0 ? (
-                <p className="text-xs text-slate-400">
-                  No sites attached to this case. Sites drive Wi-Fi density and fibre eligibility.
-                </p>
+                <p className="text-xs text-slate-500">{t.case.noSites}</p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {sites.map((site) => (
@@ -437,16 +580,16 @@ export default function CaseDetailPage() {
                       </p>
                       <div className="flex flex-wrap gap-2 text-[11px] text-slate-600 dark:text-slate-300 pt-1">
                         <span className="bg-white dark:bg-slate-900 px-2 py-0.5 rounded border">
-                          {site.totalStaffCount} Staff
+                          {site.totalStaffCount} {t.case.staff}
                         </span>
                         <span className="bg-white dark:bg-slate-900 px-2 py-0.5 rounded border">
                           {site.areaSquareMeters} m²
                         </span>
                         <span className="bg-white dark:bg-slate-900 px-2 py-0.5 rounded border">
-                          {site.areas?.smallOfficesCount || 0} Offices
+                          {site.areas?.smallOfficesCount || 0} {t.case.offices}
                         </span>
                         <span className="bg-white dark:bg-slate-900 px-2 py-0.5 rounded border">
-                          {site.areas?.meetingRoomsCount || 0} Meeting Rooms
+                          {site.areas?.meetingRoomsCount || 0} {t.case.meetingRooms}
                         </span>
                       </div>
                     </div>
@@ -457,23 +600,24 @@ export default function CaseDetailPage() {
 
             {/* Existing Hardware Assets */}
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-4">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Shield className="w-4 h-4 text-purple-600" />
-                Existing Equipment Baseline & Delta State ({existingAssets.length})
-              </h3>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Shield className="w-4 h-4 text-purple-600" aria-hidden="true" />
+                {t.case.assetsHeading} ({existingAssets.length})
+              </h2>
               {existingAssets.length === 0 ? (
-                <p className="text-xs text-slate-400">No existing equipment recorded for this case.</p>
+                <p className="text-xs text-slate-500">{t.case.noAssets}</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
+                    <caption className="sr-only">{t.case.assetsHeading}</caption>
                     <thead className="bg-slate-50 dark:bg-slate-800 border-b text-slate-500 uppercase">
                       <tr>
-                        <th className="py-2.5 px-3">Site</th>
-                        <th className="py-2.5 px-3">Category</th>
-                        <th className="py-2.5 px-3">Manufacturer / Model</th>
-                        <th className="py-2.5 px-3">Install Year</th>
-                        <th className="py-2.5 px-3">License Status</th>
-                        <th className="py-2.5 px-3">Delta Assessment</th>
+                        <th scope="col" className="py-2.5 px-3">{t.case.colSite}</th>
+                        <th scope="col" className="py-2.5 px-3">{t.case.colCategory}</th>
+                        <th scope="col" className="py-2.5 px-3">{t.case.colManufacturer}</th>
+                        <th scope="col" className="py-2.5 px-3">{t.case.colInstallYear}</th>
+                        <th scope="col" className="py-2.5 px-3">{t.case.colLicenseStatus}</th>
+                        <th scope="col" className="py-2.5 px-3">{t.case.colDelta}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -495,12 +639,12 @@ export default function CaseDetailPage() {
                                   : "bg-emerald-100 text-emerald-800"
                               }`}
                             >
-                              {asset.licenseStatus}
+                              {tr(t.statuses, asset.licenseStatus)}
                             </span>
                           </td>
                           <td className="py-2.5 px-3">
                             <span className="font-bold text-orange-600">
-                              {asset.deltaStatus || "INVESTIGATE"}
+                              {tr(t.statuses, asset.deltaStatus || "INVESTIGATE")}
                             </span>
                           </td>
                         </tr>
@@ -517,19 +661,19 @@ export default function CaseDetailPage() {
         <TabsContent value="experts">
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Specialist Engineering Escalations ({expertRequests.length})
-              </h3>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {t.case.expertsHeading} ({expertRequests.length})
+              </h2>
               {canEscalate && (
                 <Button size="sm" variant="outline" onClick={() => handleEscalateExpert("NETWORK_SDWAN")}>
-                  <Plus className="w-3.5 h-3.5" /> New Escalation
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {t.case.newEscalation}
                 </Button>
               )}
             </div>
 
             {expertRequests.length === 0 ? (
-              <div className="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
-                No specialist escalations for this case yet.
+              <div className="py-10 text-center text-xs text-slate-500 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
+                {t.case.noEscalations}
               </div>
             ) : (
               expertRequests.map((req) => (
@@ -539,8 +683,10 @@ export default function CaseDetailPage() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Badge domain={req.domain}>{req.domain}</Badge>
-                      <Badge priority={req.priority}>{req.priority} Priority</Badge>
+                      <Badge domain={req.domain}>{tr(t.domains, req.domain)}</Badge>
+                      <Badge priority={req.priority}>
+                        {tr(t.priorities, req.priority)} {t.common.priority}
+                      </Badge>
                     </div>
                     <span
                       className={`text-xs font-bold px-2 py-0.5 rounded ${
@@ -549,19 +695,19 @@ export default function CaseDetailPage() {
                           : "bg-amber-100 text-amber-800"
                       }`}
                     >
-                      {req.status}
+                      {tr(t.statuses, req.status)}
                     </span>
                   </div>
 
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {req.questionTitle}
-                  </h4>
+                  </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300">{req.questionDetail}</p>
 
                   {req.response && (
                     <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
                       <p className="text-[11px] font-bold text-slate-500 uppercase">
-                        Specialist Recommendation by {req.response.expertUserName}:
+                        {t.case.recommendationBy} {req.response.expertUserName}:
                       </p>
                       <p className="text-xs text-slate-800 dark:text-slate-200 font-medium">
                         {req.response.clientSafeRecommendation}
@@ -571,7 +717,7 @@ export default function CaseDetailPage() {
 
                   <div className="flex justify-end">
                     <Button size="sm" variant="outline" onClick={() => setSelectedExpertRequest(req)}>
-                      Open Full Review & Confidential Notes
+                      {t.case.openFullReview}
                     </Button>
                   </div>
                 </div>
@@ -586,7 +732,7 @@ export default function CaseDetailPage() {
             {canEditBom && (
               <div className="flex justify-end">
                 <Button size="sm" variant="outline" onClick={handleGenerateBom}>
-                  <Sparkles className="w-3.5 h-3.5" /> Regenerate from Qualification
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" /> {t.case.regenerateBom}
                 </Button>
               </div>
             )}
@@ -603,15 +749,53 @@ export default function CaseDetailPage() {
           />
         </TabsContent>
 
-        {/* Tab 7: Timeline & Audit */}
+        {/* Tab 7: Documents & RFPs */}
+        {canViewDocs && (
+          <TabsContent value="documents">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs">
+              {canUploadDocs ? (
+                <DocumentUploader
+                  documents={documents}
+                  onUpload={handleUploadDocument}
+                  uploadError={docError}
+                />
+              ) : (
+                <div className="space-y-4">
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {t.documents.attachedDocs} ({documents.length})
+                  </h2>
+                  {documents.length === 0 ? (
+                    <p className="text-xs text-slate-500">{t.documents.emptyList}</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {documents.map((doc) => (
+                        <li
+                          key={doc.id}
+                          className="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs"
+                        >
+                          <span className="font-bold text-slate-900 dark:text-slate-100">
+                            {doc.originalFilename}
+                          </span>
+                          <span className="text-slate-500">
+                            {(doc.sizeBytes / 1024 / 1024).toFixed(2)} MB
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+          </TabsContent>
+        )}
+
+        {/* Tab 8: Timeline & Audit */}
         <TabsContent value="timeline">
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs">
             {canViewAudit ? (
               <CaseTimeline logs={auditLogs} />
             ) : (
-              <p className="text-xs text-slate-400">
-                Your role does not have permission to view the audit trail.
-              </p>
+              <p className="text-xs text-slate-500">{t.case.auditPermission}</p>
             )}
           </div>
         </TabsContent>

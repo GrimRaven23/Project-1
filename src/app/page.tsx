@@ -6,7 +6,7 @@ import { SolutionCase, ExpertRequest } from "@/core/domain/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth/auth-context";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, tr } from "@/lib/i18n/context";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import {
   FolderKanban,
@@ -94,13 +94,13 @@ export default function DashboardPage() {
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs font-semibold border border-blue-400/30">
-              <Sparkles className="w-3.5 h-3.5" /> B2B Telecom Presales Intelligence
+              <Sparkles className="w-3.5 h-3.5" /> {t.dashboard.heroBadge}
             </span>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
               {t.common.appName}
             </h1>
             <p className="text-xs md:text-sm text-blue-200 max-w-2xl leading-relaxed">
-              Accelerating commercial deal qualification while preserving specialist engineering authority for complex network, telephony, and cybersecurity solutions.
+              {t.dashboard.heroDescription}
             </p>
           </div>
           <Link href="/cases/new">
@@ -117,7 +117,7 @@ export default function DashboardPage() {
           <div>
             <p className="text-xs font-semibold text-slate-500">{t.dashboard.activeCases}</p>
             <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{cases.length}</p>
-            <p className="text-[11px] text-blue-600 font-medium mt-1">In qualification pipeline</p>
+            <p className="text-[11px] text-blue-600 font-medium mt-1">{t.dashboard.inPipeline}</p>
           </div>
           <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
             <FolderKanban className="w-6 h-6" />
@@ -128,7 +128,7 @@ export default function DashboardPage() {
           <div>
             <p className="text-xs font-semibold text-amber-800 dark:text-amber-400">{t.dashboard.awaitingExperts}</p>
             <p className="text-2xl font-bold text-amber-900 dark:text-amber-200 mt-1">{awaitingExpertCount}</p>
-            <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium mt-1">Specialist reviews active</p>
+            <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium mt-1">{t.dashboard.specialistReviewsActive}</p>
           </div>
           <div className="p-3 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700">
             <Headphones className="w-6 h-6" />
@@ -139,7 +139,7 @@ export default function DashboardPage() {
           <div>
             <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-400">{t.dashboard.qualifiedSolutions}</p>
             <p className="text-2xl font-bold text-emerald-900 dark:text-emerald-200 mt-1">{qualifiedCount}</p>
-            <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-1">Ready for proposal</p>
+            <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-1">{t.dashboard.readyForProposal}</p>
           </div>
           <div className="p-3 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700">
             <CheckCircle2 className="w-6 h-6" />
@@ -153,7 +153,7 @@ export default function DashboardPage() {
               {formatCurrency(totalPipelineOpex, language)}
             </p>
             <p className="text-[11px] text-indigo-700 dark:text-indigo-400 font-medium mt-1">
-              Total Capex: {formatCurrency(totalPipelineCapex, language)}
+              {t.dashboard.totalCapex}: {formatCurrency(totalPipelineCapex, language)}
             </p>
           </div>
           <div className="p-3 rounded-xl bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700">
@@ -171,14 +171,14 @@ export default function DashboardPage() {
               {t.dashboard.recentCases}
             </h3>
             <Link href="/cases" className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1">
-              View all <ArrowRight className="w-3.5 h-3.5" />
+              {t.common.viewAll} <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
           {loading ? (
-            <div className="py-12 text-center text-sm text-slate-400">Loading cases...</div>
+            <div className="py-12 text-center text-sm text-slate-400">{t.dashboard.loadingCases}</div>
           ) : cases.length === 0 ? (
-            <div className="py-12 text-center text-sm text-slate-400">No cases yet. Create your first solution case.</div>
+            <div className="py-12 text-center text-sm text-slate-400">{t.dashboard.emptyCases}</div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {cases.map((sc) => (
@@ -186,12 +186,12 @@ export default function DashboardPage() {
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">{sc.caseNumber}</span>
-                      <Badge status={sc.lifecycleState}>{sc.lifecycleState.replace(/_/g, " ")}</Badge>
-                      <Badge priority={sc.priority}>{sc.priority}</Badge>
+                      <Badge status={sc.lifecycleState}>{tr(t.statuses, sc.lifecycleState)}</Badge>
+                      <Badge priority={sc.priority}>{tr(t.priorities, sc.priority)}</Badge>
                     </div>
                     <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">{sc.title}</h4>
                     <p className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
-                      <Building2 className="w-3.5 h-3.5" /> {sc.customer?.companyName} • {sc.sites?.length || 0} Sites • Owner: {sc.assignedCommercialName}
+                      <Building2 className="w-3.5 h-3.5" /> {sc.customer?.companyName} • {sc.sites?.length || 0} {t.dashboard.sitesUnit} • {t.common.owner}: {sc.assignedCommercialName}
                     </p>
                   </div>
                   <Link href={`/cases/${sc.id}`}>
@@ -214,7 +214,7 @@ export default function DashboardPage() {
             </h3>
             {canViewQueue && (
               <Link href="/experts" className="text-xs font-semibold text-blue-600 hover:text-blue-700">
-                Triage Queue
+                {t.dashboard.triageQueue}
               </Link>
             )}
           </div>
@@ -226,36 +226,36 @@ export default function DashboardPage() {
             <div className="py-8 text-center space-y-1.5">
               <Lock className="w-4 h-4 mx-auto text-slate-300" aria-hidden="true" />
               <p className="text-xs text-slate-400 leading-relaxed">
-                Shared triage queue restricted to domain specialists.
+                {t.dashboard.queueRestricted}
                 <br />
-                Escalations you raise appear in the case&apos;s Specialists tab.
+                {t.dashboard.queueHint}
               </p>
             </div>
           ) : loading ? (
-            <div className="py-8 text-center text-xs text-slate-400">Loading escalations...</div>
+            <div className="py-8 text-center text-xs text-slate-400">{t.dashboard.loadingEscalations}</div>
           ) : expertRequests.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-400">
-              No specialist escalations in the queue.
+              {t.dashboard.emptyQueue}
             </div>
           ) : (
             <div className="space-y-3">
               {expertRequests.map((req) => (
                 <div key={req.id} className="p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/30 dark:bg-amber-950/20 space-y-2">
                   <div className="flex items-center justify-between">
-                    <Badge domain={req.domain}>{req.domain}</Badge>
+                    <Badge domain={req.domain}>{tr(t.domains, req.domain)}</Badge>
                     <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-                      {req.status}
+                      {tr(t.statuses, req.status)}
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug">
                     {req.questionTitle}
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    Customer: {req.customerName}
+                    {t.dashboard.customerLabel}: {req.customerName}
                   </p>
                   <Link href={`/cases/${req.caseId}`}>
                     <Button size="sm" variant="outline" className="w-full mt-1 border-amber-300 hover:bg-amber-100/50">
-                      Open Case Review
+                      {t.dashboard.openCaseReview}
                     </Button>
                   </Link>
                 </div>

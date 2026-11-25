@@ -5,7 +5,7 @@ import Link from "next/link";
 import { SolutionCase } from "@/core/domain/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, tr } from "@/lib/i18n/context";
 import { apiGet, ApiError } from "@/lib/api/client";
 import { formatDate } from "@/lib/utils";
 import {
@@ -35,11 +35,13 @@ export default function CasesListPage() {
       const res = await apiGet<{ data: SolutionCase[] }>(`/api/cases${qs}`);
       setCases(res.data || []);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load cases");
+      setError(err instanceof ApiError ? err.message : t.caseList.loadError);
     } finally {
       setLoading(false);
     }
-  }, []);
+    // `t` is a stable dictionary object per language — reload only when the
+    // language actually changes (or on mount).
+  }, [t]);
 
   useEffect(() => {
     const handle = setTimeout(() => void loadCases(search), 250);
@@ -62,7 +64,7 @@ export default function CasesListPage() {
             {t.navigation.cases}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Manage customer solution cases, qualification lifecycles, and expert reviews.
+            {t.caseList.subtitle}
           </p>
         </div>
         <Link href="/cases/new">
@@ -79,24 +81,26 @@ export default function CasesListPage() {
           <input
             type="text"
             placeholder={t.common.search}
+            aria-label={t.common.search}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-9 pr-4 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:outline-none"
           />
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto">
+        <div className="flex items-center gap-2 overflow-x-auto" role="group" aria-label={t.common.filter}>
           {["ALL", "INTAKE_IN_PROGRESS", "EXPERT_REVIEW_IN_PROGRESS", "QUALIFICATION_COMPLETE", "APPROVED"].map((st) => (
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
+              aria-pressed={statusFilter === st}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                 statusFilter === st
                   ? "bg-blue-600 text-white shadow-xs"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
               }`}
             >
-              {st.replace(/_/g, " ")}
+              {st === "ALL" ? t.caseList.allFilter : tr(t.statuses, st)}
             </button>
           ))}
         </div>
@@ -112,11 +116,11 @@ export default function CasesListPage() {
 
       {loading ? (
         <div className="py-16 flex items-center justify-center gap-2 text-sm text-slate-400">
-          <Loader2 className="w-4 h-4 animate-spin" /> Loading cases…
+          <Loader2 className="w-4 h-4 animate-spin" /> {t.caseList.loading}
         </div>
       ) : filteredCases.length === 0 ? (
         <div className="py-16 text-center text-sm text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
-          No cases found. Create your first solution case to start a qualification.
+          {t.caseList.empty}
         </div>
       ) : (
       <div className="grid grid-cols-1 gap-4">
@@ -130,12 +134,12 @@ export default function CasesListPage() {
                 <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900">
                   {sc.caseNumber}
                 </span>
-                <Badge status={sc.lifecycleState}>{sc.lifecycleState.replace(/_/g, " ")}</Badge>
-                <Badge priority={sc.priority}>{sc.priority}</Badge>
+                <Badge status={sc.lifecycleState}>{tr(t.statuses, sc.lifecycleState)}</Badge>
+                <Badge priority={sc.priority}>{tr(t.priorities, sc.priority)}</Badge>
                 <span className="text-[10px] font-mono text-slate-400">v{sc.version}</span>
               </div>
               <span className="text-xs text-slate-400 flex items-center gap-1.5 font-mono">
-                <Calendar className="w-3.5 h-3.5" /> Updated: {formatDate(sc.updatedAt, language)}
+                <Calendar className="w-3.5 h-3.5" /> {t.common.updated}: {formatDate(sc.updatedAt, language)}
               </span>
             </div>
 
@@ -147,9 +151,9 @@ export default function CasesListPage() {
                     <Building2 className="w-3.5 h-3.5 text-blue-600" /> {sc.customer?.companyName}
                   </span>
                   <span>•</span>
-                  <span>{sc.sites?.length || 0} Sites ({(sc.sites || []).map((s) => s.city).join(", ")})</span>
+                  <span>{sc.sites?.length || 0} {t.dashboard.sitesUnit} ({(sc.sites || []).map((s) => s.city).join(", ")})</span>
                   <span>•</span>
-                  <span>Owner: {sc.assignedCommercialName}</span>
+                  <span>{t.common.owner}: {sc.assignedCommercialName}</span>
                 </div>
               </div>
 
@@ -157,7 +161,7 @@ export default function CasesListPage() {
                 <div className="flex items-center gap-1.5">
                   {(sc.participatingExpertDomains || []).map((dom) => (
                     <Badge key={dom} domain={dom}>
-                      {dom.replace("_", " ")}
+                      {tr(t.domains, dom)}
                     </Badge>
                   ))}
                 </div>
