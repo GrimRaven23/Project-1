@@ -1,12 +1,19 @@
 "use client";
 
 import React from "react";
-import { OfferDraft, SolutionCase } from "@/core/domain/types";
+import { SolutionCase } from "@/core/domain/types";
 import { Button } from "@/components/ui/button";
 import { useI18n, tr } from "@/lib/i18n/context";
 import { useAuth } from "@/lib/auth/auth-context";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { FileText, CheckCircle2, ShieldCheck, Download, AlertCircle } from "lucide-react";
+
+const escapeHtml = (s: string) =>
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 interface OfferViewProps {
   solutionCase: SolutionCase;
@@ -24,6 +31,56 @@ export const OfferView: React.FC<OfferViewProps> = ({
   const offer = solutionCase.offers?.[0];
 
   const canApprove = hasPermission("offers:approve");
+
+  const handleDownloadProposal = () => {
+    if (!offer) return;
+    const assumptionsHtml = offer.technicalAssumptions
+      .map((a) => `<li>${escapeHtml(a)}</li>`)
+      .join("\n");
+    const html = `<!DOCTYPE html>
+<html lang="${language}">
+<head>
+<meta charset="utf-8" />
+<title>${escapeHtml(offer.title)} — ${escapeHtml(solutionCase.caseNumber)}</title>
+<style>
+  body { font-family: Georgia, 'Times New Roman', serif; margin: 40px auto; max-width: 800px; color: #0f172a; line-height: 1.5; }
+  h1 { font-size: 22px; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: #334155; margin-top: 24px; }
+  .meta { color: #475569; font-size: 13px; margin-bottom: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+  .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; background: #f8fafc; }
+  .card .lbl { font-size: 11px; color: #475569; }
+  .card .val { font-size: 18px; font-weight: bold; margin-top: 4px; }
+  footer { margin-top: 32px; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+  @media print { body { margin: 0; } }
+</style>
+</head>
+<body>
+<h1>${escapeHtml(offer.title)}</h1>
+<p class="meta">${escapeHtml(solutionCase.caseNumber)} • ${escapeHtml(solutionCase.customer?.companyName ?? "—")} • ${escapeHtml(tr(t.statuses, offer.status))} (${escapeHtml(t.offer.versionLabel)}${offer.version})</p>
+<h2>${escapeHtml(t.offer.executiveSummary)}</h2>
+<p>${escapeHtml(offer.summaryExecutive)}</p>
+<div class="grid">
+  <div class="card"><div class="lbl">${escapeHtml(t.offer.totalSetupCapex)}</div><div class="val">${escapeHtml(formatCurrency(offer.totalCapexEur, language))}</div></div>
+  <div class="card"><div class="lbl">${escapeHtml(t.offer.totalMonthlyOpex)}</div><div class="val">${escapeHtml(formatCurrency(offer.totalMonthlyOpexEur, language))} ${escapeHtml(t.common.monthly)}</div></div>
+  <div class="card"><div class="lbl">${escapeHtml(t.offer.contractDuration)}</div><div class="val">${offer.contractTermMonths} ${escapeHtml(t.offer.monthsUnit)}</div></div>
+</div>
+<h2>${escapeHtml(t.offer.technicalAssumptions)}</h2>
+<ul>${assumptionsHtml}</ul>
+${offer.approvalDate ? `<p><strong>${escapeHtml(t.offer.approvedTitle)}</strong> — ${escapeHtml(t.offer.approvedOn)} ${escapeHtml(formatDate(offer.approvalDate, language))}</p>` : ""}
+<footer>${escapeHtml(t.common.allRightsReserved)}</footer>
+</body>
+</html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${solutionCase.caseNumber}-offer-v${offer.version}.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
 
   if (!offer) {
     return (
@@ -63,7 +120,7 @@ export const OfferView: React.FC<OfferViewProps> = ({
             <Button
               size="sm"
               variant="outline"
-              onClick={() => alert(t.offer.pdfNotice)}
+              onClick={handleDownloadProposal}
             >
               <Download className="w-4 h-4" aria-hidden="true" /> {t.offer.downloadProposal}
             </Button>

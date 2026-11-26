@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import { ExpertRequest } from "@/core/domain/types";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { ExpertTriageModal } from "@/components/experts/expert-triage-modal";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n, tr } from "@/lib/i18n/context";
@@ -175,11 +174,9 @@ export default function ExpertsTriagePage() {
                       <Lock className="w-3.5 h-3.5" aria-hidden="true" /> {t.expert.reviewNotes}
                     </Button>
                   )}
-                  <Link href={`/cases/${req.caseId}`}>
-                    <Button size="sm" variant="outline">
-                      {t.expert.viewCase} <ArrowRight className="w-3.5 h-3.5 ml-1" aria-hidden="true" />
-                    </Button>
-                  </Link>
+                  <ButtonLink href={`/cases/${req.caseId}`} size="sm" variant="outline">
+                    {t.expert.viewCase} <ArrowRight className="w-3.5 h-3.5 ml-1" aria-hidden="true" />
+                  </ButtonLink>
                 </div>
               </div>
             </div>

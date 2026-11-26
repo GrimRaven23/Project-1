@@ -43,7 +43,8 @@ export const en: TranslationDictionary = {
     accountManager: "Account Manager",
     loadError: "Failed to load data",
     actionFailed: "Action failed",
-    verifyingSession: "Verifying session…"
+    verifyingSession: "Verifying session…",
+    retry: "Retry"
   },
   navigation: {
     dashboard: "Dashboard",
@@ -55,7 +56,9 @@ export const en: TranslationDictionary = {
     auditLog: "Audit & Compliance",
     admin: "Administration & RBAC",
     roleSwitcher: "Active Role Demo Switcher",
-    languageSwitcher: "Language"
+    languageSwitcher: "Language",
+    logout: "Sign out",
+    skipToContent: "Skip to main content"
   },
   dashboard: {
     activeCases: "Active Solution Cases",
@@ -157,7 +160,10 @@ export const en: TranslationDictionary = {
     emptyList: "No documents attached yet.",
     attachFailed: "Failed to attach document",
     tabLabel: "Documents",
-    scanPending: "Scan pending"
+    scanPending: "Scan pending",
+    createBriefTitle: "Generate Printable Case Brief",
+    createBriefDesc: "Create a formatted HTML solution summary from the live case data (ready to open or print to PDF).",
+    createBriefAction: "Create & Download Brief"
   },
   caseList: {
     subtitle: "Manage customer solution cases, qualification lifecycles, and expert reviews.",
@@ -188,6 +194,51 @@ export const en: TranslationDictionary = {
     createCustomer: "Create Customer",
     loadError: "Failed to load customers",
     createError: "Failed to create customer"
+  },
+  customerDetail: {
+    backToList: "Back to customer directory",
+    accountInfo: "Account Information",
+    registeredOn: "Registered on",
+    lastUpdated: "Last updated",
+    accountManager: "Account Manager",
+    contactsTitle: "Contacts",
+    noContacts: "No contacts recorded for this account yet.",
+    primaryBadge: "Primary",
+    sitesTitle: "Registered Sites",
+    noSites:
+      "No sites registered yet. Sites drive Wi-Fi density and fibre eligibility — add them from the case workspace.",
+    staffUnit: "staff",
+    areaUnit: "m²",
+    floorsUnit: "floors",
+    casesTitle: "Solution Cases",
+    noCases: "No solution cases opened for this customer yet.",
+    viewCase: "Open case workspace",
+    newCase: "Open New Case",
+    notFound: "Customer not found, or your role cannot access this account.",
+    loadError: "Failed to load the customer account",
+    openCasesCount: "open",
+    addContact: "Add Contact",
+    addSite: "Add Site",
+    contactName: "Full name *",
+    contactEmail: "Email *",
+    contactPhone: "Phone *",
+    contactPosition: "Position / Role *",
+    setPrimary: "Set as primary contact",
+    saveContact: "Save Contact",
+    contactAdded: "Contact added to account.",
+    contactError: "Failed to add contact",
+    siteName: "Site name *",
+    address: "Street address *",
+    postalCode: "Postal code *",
+    city: "City *",
+    country: "Country *",
+    buildingType: "Building type",
+    floorsCount: "Floors *",
+    areaSquareMeters: "Area (m²) *",
+    totalStaffCount: "Total staff *",
+    saveSite: "Save Site",
+    siteAdded: "Site added to account.",
+    siteError: "Failed to add site"
   },
   qualification: {
     deterministicEngine: "Deterministic Rule Evaluation Engine",
@@ -436,7 +487,15 @@ export const en: TranslationDictionary = {
     deactivate: "Deactivate",
     activate: "Activate",
     matrixTitle: "Active RBAC Permission Matrix",
-    colPermission: "Resource Permission"
+    colPermission: "Resource Permission",
+    rootOnlyHint: "Only the Super Administrator (root) can grant or modify admin-level roles."
+  },
+  errors: {
+    notFoundTitle: "Page Not Found",
+    notFoundDesc: "The requested workspace or resource does not exist or has been moved.",
+    unexpectedTitle: "Unexpected Application Error",
+    unexpectedDesc: "An unexpected error occurred while rendering this view.",
+    backHome: "Return to Dashboard"
   },
   timeline: {
     heading: "Cryptographic Case Activity Timeline & Audit Trail",
@@ -526,14 +585,43 @@ export const en: TranslationDictionary = {
     RESTRICTED: "Restricted",
     SECURITY_SENSITIVE: "Security Sensitive"
   },
+  buildingTypes: {
+    OFFICE_HQ: "Head Office",
+    BRANCH_OFFICE: "Branch Office",
+    WAREHOUSE: "Warehouse",
+    RETAIL_STORE: "Retail Store",
+    DATA_CENTER: "Data Center"
+  },
   auditActions: {
     ADMIN_USER_CREATED: "Administrator account created",
     ADMIN_USER_UPDATED: "Administrator account updated",
+    BOOTSTRAP_ADMIN_CREATED: "Founding administrator bootstrapped",
+    AUTH_LOGIN_SUCCESS: "User signed in",
+    AUTH_LOGIN_FAILED: "Failed sign-in attempt",
+    AUTH_LOGIN_RATE_LIMITED: "Sign-in rate-limited",
+    AUTH_LOGOUT: "User signed out",
+    DEV_PERSONA_SWITCH: "Development persona switched",
     CUSTOMER_CREATED: "Customer created",
     CUSTOMER_UPDATED: "Customer updated",
     CUSTOMER_CONTACT_ADDED: "Customer contact added",
+    CUSTOMER_CONTACT_DELETED: "Customer contact removed",
+    CUSTOMER_SITE_ADDED: "Customer site added",
+    CUSTOMER_SITE_UPDATED: "Customer site updated",
+    CUSTOMER_SITE_DELETED: "Customer site removed",
+    CATALOG_ITEM_CREATED: "Catalog item created",
     DOCUMENT_UPLOADED: "Document attached",
     CASE_CREATED: "Case created",
-    CASE_UPDATED: "Case updated"
+    CASE_UPDATED: "Case updated",
+    CASE_CANCELLED: "Case cancelled",
+    QUALIFICATION_RUN: "Qualification engine executed",
+    BOM_GENERATED: "Bill of Materials generated",
+    EXPERT_REQUEST_CREATED: "Expert escalation created",
+    EXPERT_REQUEST_RESPONDED: "Expert recommendation submitted",
+    OFFER_DRAFT_CREATED: "Commercial offer draft created",
+    OFFER_STATUS_APPROVED: "Commercial offer approved",
+    OFFER_STATUS_ISSUED: "Commercial offer issued",
+    OFFER_STATUS_REJECTED: "Commercial offer rejected",
+    OFFER_STATUS_PENDING_APPROVAL: "Commercial offer pending approval",
+    OFFER_STATUS_DRAFT: "Commercial offer moved to draft"
   }
 };

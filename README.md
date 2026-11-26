@@ -601,6 +601,25 @@ Verified during the 2026-10 inherited-state audit (details in
 
 ---
 
+## 🔐 Root Access & Vercel Deployment
+
+### Root / Admin Role Hierarchy
+
+- **`SUPER_ADMIN` (Founding Root)**: Bootstrapped automatically on an empty store from `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` (in development: `admin@telcoqualify.local` / `TelecomDemo2026!`). Only `SUPER_ADMIN` can mint or modify admin-level accounts (`SUPER_ADMIN` / `PLATFORM_ADMIN`).
+- **`PLATFORM_ADMIN`**: Can manage standard user accounts (`COMMERCIAL_*`, `PRESALES_ENGINEER`, `*_EXPERT`, `OPERATIONS_PROVISIONING`, `AUDITOR_COMPLIANCE`), but is blocked server-side (`403`) from creating peer admins or modifying `SUPER_ADMIN` / `PLATFORM_ADMIN` rows.
+
+### Deploying to Vercel
+
+1. Add **`VERCEL_TOKEN`** (and optionally `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) in **GitHub → Settings → Secrets and variables → Actions**.
+2. Set the required production environment variables in Vercel (**Project Settings → Environment Variables**):
+   - `DATABASE_URL` (PostgreSQL connection string, e.g. Neon)
+   - `JWT_SECRET` (random string ≥ 32 characters)
+   - `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` (≥ 12 characters)
+   - `SMTP_DISABLED=1` (or configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`)
+3. Pushing to `main` triggers `.github/workflows/deploy-vercel.yml`.
+
+---
+
 ## 📚 Documentation Suite
 
 | Document | Description |

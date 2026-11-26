@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import { SolutionCase, DynamicQuestionnaireAnswer, ExpertRequest, AuditLogEntry } from "@/core/domain/types";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { QualificationView } from "@/components/qualification/qualification-view";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n, tr } from "@/lib/i18n/context";
@@ -315,11 +315,9 @@ ${rows.map(([k, v]) => `  <tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("
         <p role="alert" className="text-sm text-rose-600 flex items-center justify-center gap-2">
           <AlertCircle className="w-4 h-4" aria-hidden="true" /> {loadError || t.case.caseNotFound}
         </p>
-        <Link href="/cases">
-          <Button variant="outline" size="sm">
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t.case.backToCases}
-          </Button>
-        </Link>
+        <ButtonLink href="/cases" variant="outline" size="sm">
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t.case.backToCases}
+        </ButtonLink>
       </div>
     );
   }
@@ -757,6 +755,7 @@ ${rows.map(([k, v]) => `  <tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("
                 <DocumentUploader
                   documents={documents}
                   onUpload={handleUploadDocument}
+                  onGenerateBrief={handleDownloadBrief}
                   uploadError={docError}
                 />
               ) : (

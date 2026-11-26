@@ -193,3 +193,39 @@ export class RbacGuard {
     return false;
   }
 }
+
+/**
+ * Admin-level roles: the platform's overarching/root tier.
+ *
+ * SUPER_ADMIN is the founding root — the only role that may mint another
+ * admin-level account (or demote/deactivate one). PLATFORM_ADMIN holds
+ * `admin:manage_users` for ordinary accounts but must not be able to create a
+ * peer, promote itself, or touch a root account (privilege escalation).
+ */
+export const ADMIN_LEVEL_ROLES: readonly UserRole[] = ["SUPER_ADMIN", "PLATFORM_ADMIN"];
+
+/** Whether a role string sits in the admin-level tier. */
+export function isAdminLevelRole(role: string): boolean {
+  return (ADMIN_LEVEL_ROLES as readonly string[]).includes(role);
+}
+
+/**
+ * Whether `actorRole` may assign `targetRole` (POST create, PATCH role change).
+ *
+ * Only SUPER_ADMIN may grant an admin-level role. Everyone else — including
+ * PLATFORM_ADMIN — is limited to ordinary roles.
+ */
+export function canAssignRole(actorRole: UserRole, targetRole: string): boolean {
+  if (!isAdminLevelRole(targetRole)) return true;
+  return actorRole === "SUPER_ADMIN";
+}
+
+/**
+ * Whether `actorRole` may change role/isActive on an account that already
+ * holds an admin-level role. Guards against a PLATFORM_ADMIN demoting or
+ * deactivating the root. (Self-changes are rejected separately.)
+ */
+export function canManageAdminLevelTarget(actorRole: UserRole, targetRole: string): boolean {
+  if (!isAdminLevelRole(targetRole)) return true;
+  return actorRole === "SUPER_ADMIN";
+}

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { DatabaseRepository } from "@/core/storage/database";
 import { ApiGuard } from "@/core/security/api-guard";
 import { AuditService } from "@/core/audit/audit-logger";
-import { ROLE_PERMISSIONS } from "@/core/security/rbac";
+import { ROLE_PERMISSIONS, canAssignRole, canManageAdminLevelTarget } from "@/core/security/rbac";
 import { UserRole } from "@/core/domain/types";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -11,7 +11,7 @@ import bcrypt from "bcryptjs";
  * PATCH /api/admin/users/[id] — update an account (role, state, profile,
  * password).
  *
- * SECURITY: requires `admin:manage_users` server-side. Three invariants are
+ * SECURITY: requires `admin:manage_users` server-side. Four invariants are
  * enforced here because they cannot be trusted to the client:
  *
  *   1. Self-lockout guard — an administrator can neither deactivate their own
@@ -22,6 +22,9 @@ import bcrypt from "bcryptjs";
  *      workspace permanently unadministrable.
  *   3. Secret hygiene — the password is hashed (bcrypt cost 10) and the
  *      response never contains any hash.
+ *   4. Root-only admin tier — only SUPER_ADMIN may grant an admin-level role
+ *      or modify an account that already holds one (a PLATFORM_ADMIN cannot
+ *      demote, deactivate or reset the root).
  */
 export async function PATCH(
   request: NextRequest,
@@ -62,6 +65,31 @@ export async function PATCH(
     if (patch.role !== undefined && patch.role !== actor.role) {
       return ApiGuard.badRequest("You cannot change your own role");
     }
+  }
+
+  // Invariant 4: root-only admin tier.
+  //   a) granting an admin-level role is SUPER_ADMIN's exclusive right;
+  //   b) modifying an account that already holds an admin-level role
+  //      (role, active state or password) is too — except on your own row,
+  //      which invariant 1 already constrains.
+  if (patch.role !== undefined && !canAssignRole(actor.role, patch.role)) {
+    return NextResponse.json(
+      {
+        error:
+          "Only the Super Administrator can grant admin-level roles (SUPER_ADMIN / PLATFORM_ADMIN)",
+      },
+      { status: 403 }
+    );
+  }
+  if (
+    target.id !== actor.id &&
+    (patch.role !== undefined || patch.isActive !== undefined || patch.password !== undefined) &&
+    !canManageAdminLevelTarget(actor.role, target.role)
+  ) {
+    return NextResponse.json(
+      { error: "Only the Super Administrator can modify an admin-level account" },
+      { status: 403 }
+    );
   }
 
   // Invariant 2: last-manager guard — simulate the update first.

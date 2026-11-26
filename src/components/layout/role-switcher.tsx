@@ -59,7 +59,7 @@ export const RoleSwitcher: React.FC = () => {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 mt-2 w-80 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 p-2 animate-in fade-in-50 duration-150">
+          <div className="absolute right-0 mt-2 w-80 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 p-2">
             <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
               <p className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" /> {t.roleSwitcher.title}

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { SolutionCase, ExpertRequest } from "@/core/domain/types";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n, tr } from "@/lib/i18n/context";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -103,11 +103,9 @@ export default function DashboardPage() {
               {t.dashboard.heroDescription}
             </p>
           </div>
-          <Link href="/cases/new">
-            <Button variant="primary" size="lg" className="bg-blue-500 hover:bg-blue-400 text-white font-bold shadow-lg shadow-blue-500/30">
-              <PlusCircle className="w-5 h-5" /> {t.navigation.newCase}
-            </Button>
-          </Link>
+          <ButtonLink href="/cases/new" variant="primary" size="lg" className="bg-blue-500 hover:bg-blue-400 text-white font-bold shadow-lg shadow-blue-500/30">
+            <PlusCircle className="w-5 h-5" /> {t.navigation.newCase}
+          </ButtonLink>
         </div>
       </div>
 
@@ -194,11 +192,9 @@ export default function DashboardPage() {
                       <Building2 className="w-3.5 h-3.5" /> {sc.customer?.companyName} • {sc.sites?.length || 0} {t.dashboard.sitesUnit} • {t.common.owner}: {sc.assignedCommercialName}
                     </p>
                   </div>
-                  <Link href={`/cases/${sc.id}`}>
-                    <Button size="sm" variant="outline">
-                      {t.common.viewDetails}
-                    </Button>
-                  </Link>
+                  <ButtonLink href={`/cases/${sc.id}`} size="sm" variant="outline">
+                    {t.common.viewDetails}
+                  </ButtonLink>
                 </div>
               ))}
             </div>
@@ -253,11 +249,9 @@ export default function DashboardPage() {
                   <p className="text-[11px] text-slate-500">
                     {t.dashboard.customerLabel}: {req.customerName}
                   </p>
-                  <Link href={`/cases/${req.caseId}`}>
-                    <Button size="sm" variant="outline" className="w-full mt-1 border-amber-300 hover:bg-amber-100/50">
-                      {t.dashboard.openCaseReview}
-                    </Button>
-                  </Link>
+                  <ButtonLink href={`/cases/${req.caseId}`} size="sm" variant="outline" className="w-full mt-1 border-amber-300 hover:bg-amber-100/50">
+                    {t.dashboard.openCaseReview}
+                  </ButtonLink>
                 </div>
               ))}
             </div>

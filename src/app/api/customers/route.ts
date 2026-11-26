@@ -43,8 +43,9 @@ export async function POST(request: NextRequest) {
   }
 
   const now = new Date().toISOString();
+  const suffix = () => Math.random().toString(36).slice(2, 6).toUpperCase();
   const customer: Customer = {
-    id: `CUST-${Date.now().toString(36).toUpperCase()}`,
+    id: `CUST-${Date.now().toString(36).toUpperCase()}-${suffix()}`,
     companyName,
     sirenOrVat,
     industrySegment,
@@ -57,6 +58,20 @@ export async function POST(request: NextRequest) {
   };
 
   await DatabaseRepository.saveCustomer(customer);
+
+  // Mirror the denormalised primaryContact into a real `contacts` row so the
+  // detail view's contact list is populated from creation onward.
+  await DatabaseRepository.saveContact({
+    id: `CONT-${Date.now().toString(36).toUpperCase()}-${suffix()}`,
+    customerId: customer.id,
+    name: primaryContact.name,
+    email: primaryContact.email,
+    phone: primaryContact.phone,
+    position: primaryContact.position,
+    isPrimary: true,
+    createdAt: now,
+    updatedAt: now
+  });
 
   await AuditService.logEvent({
     actorId: user.id,

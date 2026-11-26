@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Customer, Site } from "@/core/domain/types";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n, tr } from "@/lib/i18n/context";
 import { apiGet, apiSend, ApiError } from "@/lib/api/client";
@@ -65,7 +65,15 @@ export default function NewCasePage() {
         const res = await apiGet<{ data: Customer[] }>("/api/customers");
         if (cancelled) return;
         setCustomers(res.data || []);
-        if (res.data?.length) setSelectedCustomerId(res.data[0].id);
+        if (res.data?.length) {
+          // Deep link from the customer detail page: /cases/new?customerId=…
+          const preset =
+            typeof window !== "undefined"
+              ? new URLSearchParams(window.location.search).get("customerId")
+              : null;
+          const presetValid = !!preset && res.data.some((c) => c.id === preset);
+          setSelectedCustomerId(presetValid ? preset! : res.data[0].id);
+        }
       } catch (err) {
         if (!cancelled) setLoadError(err instanceof ApiError ? err.message : t.caseNew.loadCustomersError);
       } finally {
@@ -215,11 +223,9 @@ export default function NewCasePage() {
             <p className="text-xs text-slate-500">
               {t.caseNew.needCustomer}
             </p>
-            <Link href="/customers">
-              <Button variant="primary" size="sm">
-                <PlusCircle className="w-4 h-4" aria-hidden="true" /> {t.caseNew.createCustomerFirst}
-              </Button>
-            </Link>
+            <ButtonLink href="/customers" variant="primary" size="sm">
+              <PlusCircle className="w-4 h-4" aria-hidden="true" /> {t.caseNew.createCustomerFirst}
+            </ButtonLink>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
@@ -294,7 +300,7 @@ export default function NewCasePage() {
               <div className="flex items-center justify-between mb-1">
                 <label htmlFor="new-case-sites" className={label}>{t.caseNew.sitesInScope}</label>
                 <Link
-                  href="/customers"
+                  href={selectedCustomerId ? `/customers/${selectedCustomerId}` : "/customers"}
                   className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1"
                 >
                   <Plus className="w-3 h-3" aria-hidden="true" /> {t.caseNew.manageSites}
@@ -407,11 +413,9 @@ export default function NewCasePage() {
             )}
 
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
-              <Link href="/cases">
-                <Button type="button" variant="outline">
-                  {t.common.cancel}
-                </Button>
-              </Link>
+              <ButtonLink href="/cases" variant="outline">
+                {t.common.cancel}
+              </ButtonLink>
               <Button type="submit" variant="telecom" disabled={submitting}>
                 {submitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />

@@ -19,8 +19,9 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const search = searchParams.get("search") || undefined;
   const state = searchParams.get("state") || undefined;
+  const customerId = searchParams.get("customerId") || undefined;
 
-  let cases = await DatabaseRepository.getCases({ search, state });
+  let cases = await DatabaseRepository.getCases({ search, state, customerId });
   cases = cases.filter((c) => ApiGuard.canAccessCase(user, c));
 
   const maskedCases = cases.map((c) => DataMaskingService.maskCase(c, user.role));

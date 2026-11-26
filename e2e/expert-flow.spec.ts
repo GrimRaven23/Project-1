@@ -36,8 +36,7 @@ test.describe("journey: expert flow", () => {
     await page.goto(`/cases/${caseId}`);
     await expect(page.getByText(caseNumber).first()).toBeVisible({ timeout: 20_000 });
 
-    // TabsTrigger renders a plain <button> without role="tab" (a11y finding).
-    await page.getByRole("button", { name: /^specialists/i }).click();
+    await page.getByRole("tab", { name: /^specialists/i }).click();
     await page.getByRole("button", { name: /new escalation/i }).click();
 
     // The new request appears in OPEN state in the specialists tab.
@@ -96,7 +95,7 @@ test.describe("journey: expert flow", () => {
     await login(page, PERSONAS.commercial);
 
     await page.goto(`/cases/${caseId}`);
-    await page.getByRole("button", { name: /^specialists/i }).click();
+    await page.getByRole("tab", { name: /^specialists/i }).click();
 
     // Client-safe recommendation is visible…
     await expect(page.getByText(recSentinel, { exact: false }).first()).toBeVisible({

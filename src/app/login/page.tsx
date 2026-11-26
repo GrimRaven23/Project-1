@@ -90,7 +90,7 @@ export default function LoginPage() {
     if (res.success) {
       router.push("/");
     } else {
-      setError(res.error || "Login failed");
+      setError(res.error || (language === "fr" ? "Échec de connexion." : "Authentication failed."));
     }
   };
 
@@ -98,8 +98,11 @@ export default function LoginPage() {
     <div className="min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(59,130,246,0.15),rgba(255,255,255,0))] text-slate-100 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       {/* Top Bar with Language Toggle */}
       <div className="absolute top-6 right-8 flex items-center gap-3">
-        <span className="text-xs text-slate-400 font-medium">Langue:</span>
+        <span className="text-xs text-slate-400 font-medium">
+          {language === "fr" ? "Langue :" : "Language:"}
+        </span>
         <button
+          type="button"
           onClick={() => setLanguage(language === "fr" ? "en" : "fr")}
           className="text-xs font-semibold px-3 py-1.5 rounded-md border border-slate-700 bg-slate-900/80 text-blue-400 hover:bg-slate-800 transition"
         >
@@ -109,7 +112,7 @@ export default function LoginPage() {
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 shadow-lg shadow-blue-500/25 mb-4">
-          <Shield className="w-8 h-8 text-white" />
+          <Shield className="w-8 h-8 text-white" aria-hidden="true" />
         </div>
         <h1 className="text-3xl font-extrabold tracking-tight text-white">
           TelcoQualify <span className="text-blue-500">Enterprise</span>
@@ -124,22 +127,23 @@ export default function LoginPage() {
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-xl px-4 sm:px-0">
         <div className="bg-slate-900/90 border border-slate-800 backdrop-blur-xl py-8 px-6 shadow-2xl rounded-2xl sm:px-10">
           {error && (
-            <div className="mb-6 rounded-lg bg-rose-950/50 border border-rose-800/80 p-4 text-sm text-rose-300 flex items-center gap-3">
-              <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-400" />
+            <div role="alert" className="mb-6 rounded-lg bg-rose-950/50 border border-rose-800/80 p-4 text-sm text-rose-300 flex items-center gap-3">
+              <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-400" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+              <label htmlFor="login-email" className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
                 {language === "fr" ? "Identifiant Professionnel" : "Work Email Address"}
               </label>
               <div className="mt-1.5 relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
-                  <Mail className="h-4 w-4" />
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <Mail className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <input
+                  id="login-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -159,16 +163,17 @@ export default function LoginPage() {
 
             <div>
               <div className="flex justify-between items-center">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
                   {language === "fr" ? "Mot de Passe" : "Password"}
                 </label>
-                {isDev && <span className="text-xs text-slate-500">Demo: {DEV_DEMO_PASSWORD}</span>}
+                {isDev && <span className="text-xs text-slate-400">Demo: {DEV_DEMO_PASSWORD}</span>}
               </div>
               <div className="mt-1.5 relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
-                  <Lock className="h-4 w-4" />
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <Lock className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <input
+                  id="login-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

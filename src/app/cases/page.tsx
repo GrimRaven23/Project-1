@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import { SolutionCase } from "@/core/domain/types";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { useI18n, tr } from "@/lib/i18n/context";
 import { apiGet, ApiError } from "@/lib/api/client";
 import { formatDate } from "@/lib/utils";
@@ -24,7 +23,10 @@ export default function CasesListPage() {
   const [cases, setCases] = useState<SolutionCase[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => {
+    if (typeof window === "undefined") return "";
+    return new URLSearchParams(window.location.search).get("search") ?? "";
+  });
   const [statusFilter, setStatusFilter] = useState("ALL");
 
   const loadCases = useCallback(async (query: string) => {
@@ -67,11 +69,9 @@ export default function CasesListPage() {
             {t.caseList.subtitle}
           </p>
         </div>
-        <Link href="/cases/new">
-          <Button variant="telecom" size="md">
-            <PlusCircle className="w-4 h-4" /> {t.navigation.newCase}
-          </Button>
-        </Link>
+        <ButtonLink href="/cases/new" variant="telecom" size="md">
+          <PlusCircle className="w-4 h-4" aria-hidden="true" /> {t.navigation.newCase}
+        </ButtonLink>
       </div>
 
       {/* Search & Filter Bar */}
@@ -165,11 +165,9 @@ export default function CasesListPage() {
                     </Badge>
                   ))}
                 </div>
-                <Link href={`/cases/${sc.id}`}>
-                  <Button variant="primary" size="sm">
-                    {t.common.viewDetails} <ArrowRight className="w-3.5 h-3.5 ml-1" />
-                  </Button>
-                </Link>
+                <ButtonLink href={`/cases/${sc.id}`} variant="primary" size="sm">
+                  {t.common.viewDetails} <ArrowRight className="w-3.5 h-3.5 ml-1" aria-hidden="true" />
+                </ButtonLink>
               </div>
             </div>
           </div>

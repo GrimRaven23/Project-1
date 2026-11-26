@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { DatabaseRepository } from "@/core/storage/database";
 import { ApiGuard } from "@/core/security/api-guard";
 import { AuditService } from "@/core/audit/audit-logger";
-import { ROLE_PERMISSIONS } from "@/core/security/rbac";
+import { ROLE_PERMISSIONS, canAssignRole } from "@/core/security/rbac";
 import { UserRole } from "@/core/domain/types";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -67,6 +67,19 @@ export async function POST(request: NextRequest) {
     return ApiGuard.badRequest(`Unknown role '${parsed.data.role}'`);
   }
   const role = parsed.data.role as UserRole;
+
+  // Root invariant: only SUPER_ADMIN may mint an admin-level account
+  // (SUPER_ADMIN / PLATFORM_ADMIN). A PLATFORM_ADMIN holding
+  // admin:manage_users must not be able to create a peer or a new root.
+  if (!canAssignRole(actor.role, role)) {
+    return NextResponse.json(
+      {
+        error:
+          "Only the Super Administrator can create admin-level accounts (SUPER_ADMIN / PLATFORM_ADMIN)",
+      },
+      { status: 403 }
+    );
+  }
 
   const email = parsed.data.email.trim().toLowerCase();
   const existing = await DatabaseRepository.getUserByEmail(email);

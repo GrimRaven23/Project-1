@@ -5,12 +5,13 @@ import { CaseDocument } from "@/core/domain/types";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
 import { useI18n, tr } from "@/lib/i18n/context";
-import { UploadCloud, FileText, CheckCircle2, Clock, Sparkles, AlertCircle } from "lucide-react";
+import { UploadCloud, FileText, CheckCircle2, Clock, Sparkles, AlertCircle, FileDown } from "lucide-react";
 
 interface DocumentUploaderProps {
   documents: CaseDocument[];
   onUpload: (file: File) => void;
   onValidateExtraction?: (docId: string) => void;
+  onGenerateBrief?: () => void;
   uploadError?: string | null;
 }
 
@@ -18,6 +19,7 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
   documents,
   onUpload,
   onValidateExtraction,
+  onGenerateBrief,
   uploadError
 }) => {
   const { t, language } = useI18n();
@@ -41,6 +43,22 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
 
   return (
     <div className="space-y-6">
+      {onGenerateBrief && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/60 dark:bg-blue-950/20 p-4">
+          <div>
+            <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">
+              {t.documents.createBriefTitle}
+            </h4>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+              {t.documents.createBriefDesc}
+            </p>
+          </div>
+          <Button type="button" variant="telecom" size="sm" onClick={onGenerateBrief}>
+            <FileDown className="w-4 h-4" aria-hidden="true" /> {t.documents.createBriefAction}
+          </Button>
+        </div>
+      )}
+
       {uploadError && (
         <div role="alert" className="rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 p-3 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />

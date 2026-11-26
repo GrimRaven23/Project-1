@@ -55,8 +55,13 @@ export async function waitForHydration(page: Page): Promise<void> {
   }
 }
 
-/** Login through the real form (FR/EN agnostic — default language is FR). */
+/** Login through the real form (forces EN unless already set so EN assertions hold). */
 export async function login(page: Page, email: string, password = DEV_PASSWORD): Promise<void> {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("telco_app_lang")) {
+      localStorage.setItem("telco_app_lang", "en");
+    }
+  });
   await page.goto("/login");
   await waitForHydration(page);
   await page.locator('input[type="email"]').fill(email);

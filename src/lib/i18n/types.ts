@@ -44,6 +44,7 @@ export interface TranslationDictionary {
     loadError: string;
     actionFailed: string;
     verifyingSession: string;
+    retry: string;
   };
   navigation: {
     dashboard: string;
@@ -56,6 +57,8 @@ export interface TranslationDictionary {
     admin: string;
     roleSwitcher: string;
     languageSwitcher: string;
+    logout: string;
+    skipToContent: string;
   };
   dashboard: {
     activeCases: string;
@@ -157,6 +160,9 @@ export interface TranslationDictionary {
     attachFailed: string;
     tabLabel: string;
     scanPending: string;
+    createBriefTitle: string;
+    createBriefDesc: string;
+    createBriefAction: string;
   };
   caseList: {
     subtitle: string;
@@ -187,6 +193,50 @@ export interface TranslationDictionary {
     createCustomer: string;
     loadError: string;
     createError: string;
+  };
+  customerDetail: {
+    backToList: string;
+    accountInfo: string;
+    registeredOn: string;
+    lastUpdated: string;
+    accountManager: string;
+    contactsTitle: string;
+    noContacts: string;
+    primaryBadge: string;
+    sitesTitle: string;
+    noSites: string;
+    staffUnit: string;
+    areaUnit: string;
+    floorsUnit: string;
+    casesTitle: string;
+    noCases: string;
+    viewCase: string;
+    newCase: string;
+    notFound: string;
+    loadError: string;
+    openCasesCount: string;
+    addContact: string;
+    addSite: string;
+    contactName: string;
+    contactEmail: string;
+    contactPhone: string;
+    contactPosition: string;
+    setPrimary: string;
+    saveContact: string;
+    contactAdded: string;
+    contactError: string;
+    siteName: string;
+    address: string;
+    postalCode: string;
+    city: string;
+    country: string;
+    buildingType: string;
+    floorsCount: string;
+    areaSquareMeters: string;
+    totalStaffCount: string;
+    saveSite: string;
+    siteAdded: string;
+    siteError: string;
   };
   qualification: {
     deterministicEngine: string;
@@ -430,6 +480,14 @@ export interface TranslationDictionary {
     activate: string;
     matrixTitle: string;
     colPermission: string;
+    rootOnlyHint: string;
+  };
+  errors: {
+    notFoundTitle: string;
+    notFoundDesc: string;
+    unexpectedTitle: string;
+    unexpectedDesc: string;
+    backHome: string;
   };
   timeline: {
     heading: string;
@@ -453,5 +511,6 @@ export interface TranslationDictionary {
   domains: Record<string, string>;
   segments: Record<string, string>;
   classifications: Record<string, string>;
+  buildingTypes: Record<string, string>;
   auditActions: Record<string, string>;
 }

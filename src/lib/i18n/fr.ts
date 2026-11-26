@@ -43,7 +43,8 @@ export const fr: TranslationDictionary = {
     accountManager: "Responsable de compte",
     loadError: "Échec du chargement des données",
     actionFailed: "L'action a échoué",
-    verifyingSession: "Vérification de la session…"
+    verifyingSession: "Vérification de la session…",
+    retry: "Réessayer"
   },
   navigation: {
     dashboard: "Tableau de Bord",
@@ -55,7 +56,9 @@ export const fr: TranslationDictionary = {
     auditLog: "Audit & Conformité",
     admin: "Administration & RBAC",
     roleSwitcher: "Sélecteur de Rôle Démo",
-    languageSwitcher: "Langue"
+    languageSwitcher: "Langue",
+    logout: "Se déconnecter",
+    skipToContent: "Aller au contenu principal"
   },
   dashboard: {
     activeCases: "Dossiers Solutions Actifs",
@@ -157,7 +160,10 @@ export const fr: TranslationDictionary = {
     emptyList: "Aucun document joint pour le moment.",
     attachFailed: "Échec de la jointure du document",
     tabLabel: "Documents",
-    scanPending: "Analyse en attente"
+    scanPending: "Analyse en attente",
+    createBriefTitle: "Générer une synthèse imprimable du dossier",
+    createBriefDesc: "Créez un document HTML structuré à partir des données en direct du dossier (prêt à ouvrir ou imprimer en PDF).",
+    createBriefAction: "Créer & Télécharger la Synthèse"
   },
   caseList: {
     subtitle: "Gérez les dossiers solutions, les cycles de qualification et les revues d'experts.",
@@ -188,6 +194,51 @@ export const fr: TranslationDictionary = {
     createCustomer: "Créer le client",
     loadError: "Échec du chargement des clients",
     createError: "Échec de la création du client"
+  },
+  customerDetail: {
+    backToList: "Retour à l'annuaire des clients",
+    accountInfo: "Informations du Compte",
+    registeredOn: "Créé le",
+    lastUpdated: "Dernière mise à jour",
+    accountManager: "Responsable de compte",
+    contactsTitle: "Contacts",
+    noContacts: "Aucun contact enregistré pour ce compte pour l'instant.",
+    primaryBadge: "Principal",
+    sitesTitle: "Sites Enregistrés",
+    noSites:
+      "Aucun site enregistré. Les sites déterminent la densité Wi-Fi et l'éligibilité fibre — ajoutez-les depuis l'espace dossier.",
+    staffUnit: "collaborateurs",
+    areaUnit: "m²",
+    floorsUnit: "étages",
+    casesTitle: "Dossiers Solutions",
+    noCases: "Aucun dossier solution ouvert pour ce client pour l'instant.",
+    viewCase: "Ouvrir l'espace dossier",
+    newCase: "Ouvrir un Nouveau Dossier",
+    notFound: "Client introuvable, ou votre rôle n'a pas accès à ce compte.",
+    loadError: "Échec du chargement du compte client",
+    openCasesCount: "ouverts",
+    addContact: "Ajouter un contact",
+    addSite: "Ajouter un site",
+    contactName: "Nom complet *",
+    contactEmail: "E-mail *",
+    contactPhone: "Téléphone *",
+    contactPosition: "Fonction / Rôle *",
+    setPrimary: "Définir comme contact principal",
+    saveContact: "Enregistrer le contact",
+    contactAdded: "Contact ajouté au compte.",
+    contactError: "Échec de l'ajout du contact",
+    siteName: "Nom du site *",
+    address: "Adresse postale *",
+    postalCode: "Code postal *",
+    city: "Ville *",
+    country: "Pays *",
+    buildingType: "Type de bâtiment",
+    floorsCount: "Étages *",
+    areaSquareMeters: "Surface (m²) *",
+    totalStaffCount: "Effectif total *",
+    saveSite: "Enregistrer le site",
+    siteAdded: "Site ajouté au compte.",
+    siteError: "Échec de l'ajout du site"
   },
   qualification: {
     deterministicEngine: "Moteur Déterministe d'Évaluation des Règles Métier",
@@ -436,7 +487,15 @@ export const fr: TranslationDictionary = {
     deactivate: "Désactiver",
     activate: "Activer",
     matrixTitle: "Matrice de Permissions RBAC Active",
-    colPermission: "Permission Ressource"
+    colPermission: "Permission Ressource",
+    rootOnlyHint: "Seul le Super Administrateur (root) peut attribuer ou modifier les rôles de niveau administrateur."
+  },
+  errors: {
+    notFoundTitle: "Page introuvable",
+    notFoundDesc: "L'espace de travail ou la ressource demandée n'existe pas ou a été déplacée.",
+    unexpectedTitle: "Erreur applicative inattendue",
+    unexpectedDesc: "Une erreur inattendue s'est produite lors du rendu de cette page.",
+    backHome: "Retour au Tableau de Bord"
   },
   timeline: {
     heading: "Chronologie Cryptographique des Activités & Piste d'Audit",
@@ -526,14 +585,43 @@ export const fr: TranslationDictionary = {
     RESTRICTED: "Restreint",
     SECURITY_SENSITIVE: "Sensible Sécurité"
   },
+  buildingTypes: {
+    OFFICE_HQ: "Siège social",
+    BRANCH_OFFICE: "Agence / Filiale",
+    WAREHOUSE: "Entrepôt",
+    RETAIL_STORE: "Point de vente",
+    DATA_CENTER: "Centre de données"
+  },
   auditActions: {
     ADMIN_USER_CREATED: "Compte administrateur créé",
     ADMIN_USER_UPDATED: "Compte administrateur mis à jour",
+    BOOTSTRAP_ADMIN_CREATED: "Administrateur fondateur initialisé",
+    AUTH_LOGIN_SUCCESS: "Connexion utilisateur",
+    AUTH_LOGIN_FAILED: "Tentative de connexion échouée",
+    AUTH_LOGIN_RATE_LIMITED: "Connexion limitée par débit",
+    AUTH_LOGOUT: "Déconnexion utilisateur",
+    DEV_PERSONA_SWITCH: "Changement de persona démo",
     CUSTOMER_CREATED: "Client créé",
     CUSTOMER_UPDATED: "Client mis à jour",
     CUSTOMER_CONTACT_ADDED: "Contact client ajouté",
+    CUSTOMER_CONTACT_DELETED: "Contact client supprimé",
+    CUSTOMER_SITE_ADDED: "Site client ajouté",
+    CUSTOMER_SITE_UPDATED: "Site client mis à jour",
+    CUSTOMER_SITE_DELETED: "Site client supprimé",
+    CATALOG_ITEM_CREATED: "Article catalogue créé",
     DOCUMENT_UPLOADED: "Document joint",
     CASE_CREATED: "Dossier créé",
-    CASE_UPDATED: "Dossier mis à jour"
+    CASE_UPDATED: "Dossier mis à jour",
+    CASE_CANCELLED: "Dossier annulé",
+    QUALIFICATION_RUN: "Moteur de qualification exécuté",
+    BOM_GENERATED: "Nomenclature BOM générée",
+    EXPERT_REQUEST_CREATED: "Escalade experte créée",
+    EXPERT_REQUEST_RESPONDED: "Avis technique expert soumis",
+    OFFER_DRAFT_CREATED: "Brouillon d'offre commerciale créé",
+    OFFER_STATUS_APPROVED: "Offre commerciale approuvée",
+    OFFER_STATUS_ISSUED: "Offre commerciale émise",
+    OFFER_STATUS_REJECTED: "Offre commerciale refusée",
+    OFFER_STATUS_PENDING_APPROVAL: "Offre commerciale en attente d'approbation",
+    OFFER_STATUS_DRAFT: "Offre commerciale repassée en brouillon"
   }
 };

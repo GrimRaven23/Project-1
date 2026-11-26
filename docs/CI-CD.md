@@ -48,18 +48,19 @@ graph LR
 
 No workflow step uses `continue-on-error` or `|| true`.
 
-### 3. Known Pipeline Gaps (tracked in `docs/audits/CI-CD-AUDIT.md`)
+### 3. Pipeline Status & Known Gaps (tracked in `docs/audits/CI-CD-AUDIT.md`)
 
-- **No E2E stage.** Playwright and staging deployment/smoke-test stages in
-  earlier revisions of this document were aspirational — no E2E runner, no
-  staging environment, and no deployment automation exist.
+- **E2E stage — active in `ci.yml`.** Playwright runs Chromium against the
+  application with an attached Mailpit service container for local SMTP
+  verification.
+- **Vercel CD — active in `deploy-vercel.yml`.** Deploys `main` to Vercel
+  production when the `VERCEL_TOKEN` repository secret is configured (skips
+  with a notice otherwise).
 - **No container image scan.** Trivy runs a filesystem scan of the repo; the
   release workflow builds the Docker image but does not scan it before
   (not) publishing. Add `scan-type: image` when a registry push is
   introduced.
 - **No Semgrep.** Only CodeQL performs SAST.
-- **Badges were stale until the post-remediation push** — this working copy
-  had no remote configured (now pushed to `main`).
 - **Docker build in CI — closed 2026-10-23.** `ci.yml` now has a dedicated
   `Docker Image Build` job (build, no push, no secrets) that verifies the
   Dockerfile on every push. This was added after the first release build

@@ -149,7 +149,7 @@ export const TabsContent: React.FC<{ value: string; children: React.ReactNode; c
       id={tabPanelId(value)}
       aria-labelledby={tabDomId(value)}
       tabIndex={0}
-      className={cn("mt-4 animate-in fade-in-50 duration-150 focus-visible:outline-none", className)}
+      className={cn("mt-4 focus-visible:outline-none", className)}
     >
       {children}
     </div>
