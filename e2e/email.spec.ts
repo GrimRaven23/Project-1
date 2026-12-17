@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { login, apiGet, ensureFixtures, PERSONAS } from "./helpers";
+import { login, apiGet, ensureFixtures, ensurePersona, PERSONAS } from "./helpers";
 
 /**
  * E2E JOURNEY 5 — Local email delivery through the SMTP catcher.
@@ -36,6 +36,13 @@ test.describe("journey: local email (SMTP catcher)", () => {
 
     const before = (await (await request.get(`${CATCHER_URL}/api/v1/messages`)).json()) as MailpitList;
 
+    // The notification fans out to the specialists of the requested domain.
+    // No demo data is seeded, so the TELEPHONY specialist must exist before
+    // the escalation is raised — otherwise the only recipient is the ROOT
+    // administrator (admin@telcoqualify.local, which holds every permission)
+    // and the "addressed to a journey persona" assertion below cannot hold.
+    // Provisioned BEFORE the UI login so the page session stays commercial.
+    await ensurePersona(page.request, PERSONAS.telephonyExpert);
     await login(page, PERSONAS.commercial);
     await ensureFixtures(page);
     const cases = await apiGet<{ data: Array<{ id: string; caseNumber: string }> }>(
@@ -66,16 +73,32 @@ test.describe("journey: local email (SMTP catcher)", () => {
       before.total
     );
 
-    const newest = after.messages[0];
-    const detail = await (await request.get(`${CATCHER_URL}/api/v1/message/${newest.ID}`)).json();
+    // The fan-out sends ONE email per recipient (the domain specialist, ROOT
+    // — which passes every expertise check — and any admin), so "the newest
+    // message" is not deterministic. Scan the messages this escalation
+    // produced and require the journey persona among the recipients.
+    const beforeIds = new Set(before.messages.map((m) => m.ID));
+    const fresh = after.messages.filter((m) => !beforeIds.has(m.ID));
+    expect(fresh.length, "a new message must be captured by the local mailbox").toBeGreaterThan(
+      0
+    );
 
+    let specialist: any = null;
+    for (const m of fresh) {
+      const d = await (await request.get(`${CATCHER_URL}/api/v1/message/${m.ID}`)).json();
+      const to = (d.To ?? []).map((t: any) => t.Address).join(",");
+      if (to.includes("@example.test")) {
+        specialist = d;
+        break;
+      }
+    }
+    expect(
+      specialist,
+      "the domain specialist must be notified at their @example.test address"
+    ).toBeTruthy();
     // Correct case context in the subject…
-    expect(detail.Subject).toContain(target.caseNumber);
-    // …addressed to the notifying specialist…
-    const to = (detail.To ?? []).map((t: any) => t.Address).join(",");
-    expect(to.length).toBeGreaterThan(0);
-    expect(to).toContain("@example.test");
+    expect(specialist.Subject).toContain(target.caseNumber);
     // …and correctly encoded (no UTF-8 corruption of the French body).
-    expect(String(detail.Text ?? "")).not.toContain("\uFFFD");
+    expect(String(specialist.Text ?? "")).not.toContain("\uFFFD");
   });
 });
