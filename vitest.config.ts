@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 /**
@@ -8,6 +9,13 @@ import { defineConfig } from "vitest/config";
  * the wrong runner, and reports bogus failures. E2E runs via `npm run test:e2e`.
  */
 export default defineConfig({
+  resolve: {
+    // The app sources import each other through the `@/` alias (tsconfig
+    // paths); vitest does not read tsconfig paths, so mirror it here.
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
   test: {
     include: ["src/**/*.test.ts"],
     exclude: ["node_modules/**", "e2e/**", "test-results/**", "playwright-report/**"],
