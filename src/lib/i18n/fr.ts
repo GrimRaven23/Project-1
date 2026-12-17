@@ -476,7 +476,7 @@ export const fr: TranslationDictionary = {
     directoryTitle: "Annuaire des Utilisateurs",
     loading: "Chargement des comptes...",
     deniedA: "L'annuaire des utilisateurs requiert la permission",
-    deniedB: "(Super Administrateur / Administrateur Plateforme).",
+    deniedB: "(ROOT / Administrateur Plateforme).",
     directoryError: "Impossible de charger l'annuaire. Veuillez réessayer.",
     emptyDirectory: "Aucun compte trouvé.",
     inactive: "INACTIF",
@@ -488,7 +488,7 @@ export const fr: TranslationDictionary = {
     activate: "Activer",
     matrixTitle: "Matrice de Permissions RBAC Active",
     colPermission: "Permission Ressource",
-    rootOnlyHint: "Seul le Super Administrateur (root) peut attribuer ou modifier les rôles de niveau administrateur."
+    rootOnlyHint: "Seul l’administrateur ROOT peut attribuer ou modifier les rôles de niveau administrateur."
   },
   errors: {
     notFoundTitle: "Page introuvable",
@@ -553,7 +553,7 @@ export const fr: TranslationDictionary = {
     CRITICAL: "Critique"
   },
   roles: {
-    SUPER_ADMIN: "Super Administrateur",
+    ROOT: "Administrateur ROOT",
     PLATFORM_ADMIN: "Administrateur Plateforme",
     COMMERCIAL_AGENT: "Agent Commercial",
     COMMERCIAL_MANAGER: "Responsable Commercial",

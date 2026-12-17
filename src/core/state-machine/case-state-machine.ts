@@ -77,7 +77,7 @@ export class CaseStateMachine {
     }
 
     if (targetState === "APPROVED") {
-      // Guard: Only Commercial Managers and Super Admins can approve commercial offers
+      // Guard: Only Commercial Managers and the ROOT administrator can approve commercial offers
       if (!RbacGuard.hasPermission(actorRole, "offers:approve")) {
         return {
           valid: false,

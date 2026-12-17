@@ -1,11 +1,14 @@
 import { test, expect } from "@playwright/test";
-import { login, apiGet, PERSONAS } from "./helpers";
+import { login, apiGet, ensureFixtures, PERSONAS } from "./helpers";
 
 /**
  * E2E JOURNEY 3 — Solution case creation and requirements capture.
  *
  * Customer → new solution case → intake questionnaire → save → reload →
  * the case and its answers must come back from the database.
+ *
+ * No demo data is seeded: the journey provisions its own fixtures through the
+ * real APIs (ensureFixtures) before driving the UI.
  */
 test.describe("journey: solution case", () => {
   const stamp = Date.now().toString().slice(-8);
@@ -13,6 +16,7 @@ test.describe("journey: solution case", () => {
 
   test("create a case with intake answers and persist it", async ({ page }) => {
     await login(page, PERSONAS.commercial);
+    await ensureFixtures(page);
 
     await page.goto("/cases/new");
     await expect(

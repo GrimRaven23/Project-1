@@ -31,11 +31,18 @@ import { computeCaseCompleteness } from "../case/completeness";
 import bcrypt from "bcryptjs";
 
 /**
- * Whether demo fixtures may be loaded into an empty store.
- * SECURITY: production must start with a clean, empty store (see seed-data.ts).
+ * Whether the fictional demo fixtures (seed-data.ts: @example.test personas,
+ * "(Demo)" customers and their cases) may be loaded into an empty store.
+ *
+ * OFF by default in EVERY environment: a fresh install starts with exactly ONE
+ * account — the founding ROOT administrator — and no records at all
+ * ("quick-start production"). Set ALLOW_DEMO_DATA=true to opt in locally.
+ *
+ * Pure function of the environment so the policy is unit-testable.
  */
-const SEEDING_ENABLED =
-  process.env.NODE_ENV !== "production" || process.env.TELCO_ALLOW_SEEDING === "true";
+export function shouldSeedDemoData(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.ALLOW_DEMO_DATA === "true";
+}
 
 // ---------------------------------------------------------------------------
 // Bootstrap administrator — the founding (FIRST) account of every store.
@@ -91,34 +98,47 @@ export function resolveBootstrapCredentials(
   };
 }
 
-let bootstrapChecked = false;
+/**
+ * One-shot boot flags live on globalThis, NOT in module scope: Next.js dev
+ * compiles each route as its own bundle with its own module instance, so a
+ * module-level `let` resets per route — which made ensureSeeded() re-run the
+ * demo purge on every route's first request, deleting journey personas
+ * mid-session ("Session refers to an account that no longer exists"). The DB
+ * singleton in connection.ts follows the same rule for the same reason. In a
+ * production build everything is one bundle, but globalThis is correct there
+ * too (one flag per process/worker).
+ */
+const bootFlags = globalThis as unknown as {
+  __telcoBootstrapChecked?: boolean;
+  __telcoSeedChecked?: boolean;
+};
 
 /** Creates the founding administrator when it does not exist yet (idempotent). */
 async function ensureBootstrapAdmin(): Promise<void> {
-  if (bootstrapChecked) return;
+  if (bootFlags.__telcoBootstrapChecked) return;
 
   const { rows } = await query("SELECT COUNT(*)::int AS n FROM users");
   const credentials = resolveBootstrapCredentials(process.env, rows[0].n);
   if (!credentials) {
-    bootstrapChecked = true;
+    bootFlags.__telcoBootstrapChecked = true;
     return;
   }
 
   const email = credentials.email.trim().toLowerCase();
   const existing = await query("SELECT id FROM users WHERE email = $1", [email]);
   if (existing.rows.length > 0) {
-    bootstrapChecked = true;
+    bootFlags.__telcoBootstrapChecked = true;
     return;
   }
 
   await query(
     `INSERT INTO users (id, email, name, role, department, avatar_url, password_hash, is_active)
-     VALUES ($1,$2,$3,'SUPER_ADMIN',$4,NULL,$5,TRUE)
+     VALUES ($1,$2,$3,'ROOT',$4,NULL,$5,TRUE)
      ON CONFLICT (id) DO NOTHING`,
     [
       BOOTSTRAP_ADMIN_ID,
       email,
-      "Super Administrator",
+      "Root Administrator",
       BOOTSTRAP_ADMIN_DEPARTMENT,
       bcrypt.hashSync(credentials.password, 10),
     ]
@@ -127,33 +147,38 @@ async function ensureBootstrapAdmin(): Promise<void> {
 
   await AuditService.logEvent({
     actorId: BOOTSTRAP_ADMIN_ID,
-    actorName: "Super Administrator",
-    actorRole: "SUPER_ADMIN",
+    actorName: "Root Administrator",
+    actorRole: "ROOT",
     action: "BOOTSTRAP_ADMIN_CREATED",
     resource: "User",
     resourceId: BOOTSTRAP_ADMIN_ID,
-    newState: { email, role: "SUPER_ADMIN" },
+    newState: { email, role: "ROOT" },
   });
 
   // Only mark complete on success: a fail-loud production boot (throw above)
   // must keep failing on every request until the operator provisions access.
-  bootstrapChecked = true;
+  bootFlags.__telcoBootstrapChecked = true;
 }
-
-let seedChecked = false;
 
 /**
  * Seeds the store on first use: bootstrap administrator first (every
- * environment), then demo fixtures (development only, gated per table so the
- * bootstrap admin never suppresses them and re-runs stay idempotent).
+ * environment), then — ONLY when ALLOW_DEMO_DATA=true — the fictional demo
+ * fixtures (gated per table so re-runs stay idempotent).
+ *
+ * When the flag is off (the default everywhere) any demo fixture left over
+ * from an earlier opt-in run is purged instead, so the store always matches
+ * the active policy: real accounts only, founded by the ROOT administrator.
  */
 async function ensureSeeded(): Promise<void> {
   await ensureBootstrapAdmin();
 
-  if (seedChecked) return;
-  seedChecked = true;
+  if (bootFlags.__telcoSeedChecked) return;
+  bootFlags.__telcoSeedChecked = true;
 
-  if (!SEEDING_ENABLED) return;
+  if (!shouldSeedDemoData()) {
+    await purgeDemoFixtures();
+    return;
+  }
 
   // Demo fixtures are recognised by their @example.test identity — the gate
   // must NOT count the bootstrap administrator above.
@@ -208,12 +233,67 @@ async function ensureSeeded(): Promise<void> {
   }
 }
 
+/**
+ * Removes demo fixtures left behind by an earlier ALLOW_DEMO_DATA=true run so
+ * a non-opted-in store contains only real accounts and real records.
+ *
+ * Idempotent and cheap (counts first, deletes only when something matches).
+ * FK order matters:
+ *   1. demo cases go first (cases.customer_id → customers, no cascade),
+ *   2. then demo customers (sites/contacts cascade with them),
+ *   3. remaining references to demo personas are re-pointed at the founding
+ *      ROOT account — both columns are NOT NULL, so repointing (not nulling)
+ *      is required,
+ *   4. personas last.
+ * `audit_log` is append-only by design and is intentionally never touched —
+ * historical demo activity stays as an immutable record.
+ *
+ * Exported for direct testing (purge-demo.test.ts); application code reaches
+ * it only through ensureSeeded().
+ */
+export async function purgeDemoFixtures(): Promise<void> {
+  const { rows: demoCustomerRows } = await query(
+    "SELECT COUNT(*)::int AS n FROM customers WHERE company_name LIKE '%(Demo)'"
+  );
+  const { rows: demoUserRows } = await query(
+    "SELECT COUNT(*)::int AS n FROM users WHERE email LIKE '%@example.test'"
+  );
+  const demoCustomers = demoCustomerRows[0].n as number;
+  const demoUsers = demoUserRows[0].n as number;
+  if (demoCustomers === 0 && demoUsers === 0) return;
+
+  console.log(
+    `[TelcoQualify] ALLOW_DEMO_DATA is off — purging demo fixtures (${demoCustomers} customers/cases, ${demoUsers} personas).`
+  );
+  await query(
+    "DELETE FROM cases WHERE customer_id IN (SELECT id FROM customers WHERE company_name LIKE '%(Demo)')"
+  );
+  await query("DELETE FROM customers WHERE company_name LIKE '%(Demo)'");
+  await query(
+    `UPDATE customers SET account_manager_id = $1, account_manager_name = 'Root Administrator'
+     WHERE account_manager_id IN (SELECT id FROM users WHERE email LIKE '%@example.test')`,
+    [BOOTSTRAP_ADMIN_ID]
+  );
+  await query(
+    `UPDATE cases SET assigned_commercial_id = $1, assigned_commercial_name = 'Root Administrator'
+     WHERE assigned_commercial_id IN (SELECT id FROM users WHERE email LIKE '%@example.test')`,
+    [BOOTSTRAP_ADMIN_ID]
+  );
+  await query("DELETE FROM users WHERE email LIKE '%@example.test'");
+}
+
 function rowToUser(r: Record<string, any>): User {
+  // Legacy-store normalization: rows written before migration 002 still carry
+  // the old SUPER_ADMIN token / "Super Administrator" label. Reading them as
+  // ROOT keeps every consumer (RBAC, UI, guards) correct even before the
+  // migration has been applied to a long-lived store. Migration 002 rewrites
+  // the rows durably at the next startup.
+  const rawRole = r.role === "SUPER_ADMIN" ? "ROOT" : r.role;
   return {
     id: r.id,
-    name: r.name,
+    name: r.name === "Super Administrator" ? "Root Administrator" : r.name,
     email: r.email,
-    role: r.role,
+    role: rawRole,
     department: r.department,
     avatarUrl: r.avatar_url ?? undefined,
     passwordHash: r.password_hash ?? undefined,

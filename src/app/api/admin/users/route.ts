@@ -10,7 +10,7 @@ import bcrypt from "bcryptjs";
 /**
  * GET /api/admin/users — live user directory for the admin workspace.
  *
- * SECURITY: requires `admin:manage_users` server-side (Super Admin /
+ * SECURITY: requires `admin:manage_users` server-side (ROOT /
  * Platform Admin only) and returns ONLY non-secret fields — password hashes
  * never leave the server.
  *
@@ -68,14 +68,14 @@ export async function POST(request: NextRequest) {
   }
   const role = parsed.data.role as UserRole;
 
-  // Root invariant: only SUPER_ADMIN may mint an admin-level account
-  // (SUPER_ADMIN / PLATFORM_ADMIN). A PLATFORM_ADMIN holding
+  // Root invariant: only ROOT may mint an admin-level account
+  // (ROOT / PLATFORM_ADMIN). A PLATFORM_ADMIN holding
   // admin:manage_users must not be able to create a peer or a new root.
   if (!canAssignRole(actor.role, role)) {
     return NextResponse.json(
       {
         error:
-          "Only the Super Administrator can create admin-level accounts (SUPER_ADMIN / PLATFORM_ADMIN)",
+          "Only the ROOT administrator can create admin-level accounts (ROOT / PLATFORM_ADMIN)",
       },
       { status: 403 }
     );

@@ -40,7 +40,7 @@ async function fetchDirectory(): Promise<DirectoryUser[]> {
 }
 
 const ALL_ROLES: UserRole[] = [
-  "SUPER_ADMIN",
+  "ROOT",
   "PLATFORM_ADMIN",
   "COMMERCIAL_AGENT",
   "COMMERCIAL_MANAGER",

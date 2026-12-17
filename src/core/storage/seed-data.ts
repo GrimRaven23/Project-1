@@ -1,7 +1,13 @@
 /**
- * Enterprise Telecom Demo Seed Data
- * Generates realistic customers, multi-site topologies, existing hardware inventories,
- * qualification states, expert review tickets, and commercial offers.
+ * Opt-in demo seed data (fictional fixtures ONLY).
+ *
+ * Loaded exclusively when ALLOW_DEMO_DATA=true (see shouldSeedDemoData in
+ * storage/database.ts) — never by default, in any environment. A store that
+ * is not opted in is founded by the single ROOT administrator and contains no
+ * personas, customers or cases until real ones are created.
+ *
+ * Every identity here is clearly fictional: @example.test addresses and a
+ * "(Demo)" company-name suffix (asserted by the seed-hygiene tests).
  */
 
 import { Customer, SolutionCase, User } from "../domain/types";
@@ -56,9 +62,9 @@ export const SEED_USERS: User[] = [
   },
   {
     id: "USR-ADMIN-01",
-    name: "Super Administrator (Demo)",
+    name: "Root Administrator (Demo)",
     email: "admin.demo@example.test",
-    role: "SUPER_ADMIN",
+    role: "ROOT",
     department: "IT Operations & Security",
     passwordHash: DEMO_PASSWORD_HASH,
     isActive: true

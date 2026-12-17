@@ -134,7 +134,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const { user, targetCase: existingCase } = scope;
 
   // Cancellation is a privileged action: manager/admin only.
-  if (user.role !== "SUPER_ADMIN" && user.role !== "COMMERCIAL_MANAGER" && user.role !== "PLATFORM_ADMIN") {
+  if (user.role !== "ROOT" && user.role !== "COMMERCIAL_MANAGER" && user.role !== "PLATFORM_ADMIN") {
     return NextResponse.json(
       { error: "Only Commercial Managers or Admins can cancel cases" },
       { status: 403 }

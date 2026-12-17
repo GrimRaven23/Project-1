@@ -53,7 +53,7 @@ export type Permission =
   | "admin:system_config";
 
 export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
-  SUPER_ADMIN: [
+  ROOT: [
     "customers:view", "customers:view_all", "customers:create", "customers:update", "customers:delete",
     "cases:view_assigned", "cases:view_all", "cases:create", "cases:update", "cases:transition_state",
     "questionnaire:view", "questionnaire:edit", "questionnaire:submit",
@@ -186,7 +186,7 @@ export class RbacGuard {
   }
 
   static canAccessDomainExpertise(role: UserRole, domain: TelecomDomain): boolean {
-    if (role === "SUPER_ADMIN" || role === "PRESALES_ENGINEER" || role === "PLATFORM_ADMIN") return true;
+    if (role === "ROOT" || role === "PRESALES_ENGINEER" || role === "PLATFORM_ADMIN") return true;
     if (domain === "TELEPHONY" && role === "TELEPHONY_EXPERT") return true;
     if ((domain === "NETWORK_SDWAN" || domain === "WIFI") && role === "NETWORK_EXPERT") return true;
     if (domain === "CYBERSECURITY_FIREWALL" && role === "SECURITY_EXPERT") return true;
@@ -197,12 +197,12 @@ export class RbacGuard {
 /**
  * Admin-level roles: the platform's overarching/root tier.
  *
- * SUPER_ADMIN is the founding root — the only role that may mint another
+ * ROOT is the founding root — the only role that may mint another
  * admin-level account (or demote/deactivate one). PLATFORM_ADMIN holds
  * `admin:manage_users` for ordinary accounts but must not be able to create a
  * peer, promote itself, or touch a root account (privilege escalation).
  */
-export const ADMIN_LEVEL_ROLES: readonly UserRole[] = ["SUPER_ADMIN", "PLATFORM_ADMIN"];
+export const ADMIN_LEVEL_ROLES: readonly UserRole[] = ["ROOT", "PLATFORM_ADMIN"];
 
 /** Whether a role string sits in the admin-level tier. */
 export function isAdminLevelRole(role: string): boolean {
@@ -212,12 +212,12 @@ export function isAdminLevelRole(role: string): boolean {
 /**
  * Whether `actorRole` may assign `targetRole` (POST create, PATCH role change).
  *
- * Only SUPER_ADMIN may grant an admin-level role. Everyone else — including
+ * Only ROOT may grant an admin-level role. Everyone else — including
  * PLATFORM_ADMIN — is limited to ordinary roles.
  */
 export function canAssignRole(actorRole: UserRole, targetRole: string): boolean {
   if (!isAdminLevelRole(targetRole)) return true;
-  return actorRole === "SUPER_ADMIN";
+  return actorRole === "ROOT";
 }
 
 /**
@@ -227,5 +227,5 @@ export function canAssignRole(actorRole: UserRole, targetRole: string): boolean 
  */
 export function canManageAdminLevelTarget(actorRole: UserRole, targetRole: string): boolean {
   if (!isAdminLevelRole(targetRole)) return true;
-  return actorRole === "SUPER_ADMIN";
+  return actorRole === "ROOT";
 }

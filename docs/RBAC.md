@@ -9,7 +9,7 @@ The platform defines structured enterprise roles corresponding to telecom organi
 
 | Role Identifier | Role Name | Purpose / Scope |
 |---|---|---|
-| `SUPER_ADMIN` | Super Administrator | Full platform control, security settings, tenant configuration |
+| `ROOT` | Root Administrator | Full platform control, security settings, tenant configuration |
 | `PLATFORM_ADMIN` | Platform Administrator | Catalog management, rule configuration, user administration |
 | `COMMERCIAL_AGENT` | Commercial Sales Representative | Case creation, intake questionnaire, client summaries, standard catalog |
 | `COMMERCIAL_MANAGER` | Commercial Sales Manager | Team case assignment, quota reviews, offer approvals, deal status |
@@ -24,7 +24,7 @@ The platform defines structured enterprise roles corresponding to telecom organi
 
 ### 2. Comprehensive Resource Permission Matrix
 
-| Resource | Action | Super Admin | Platform Admin | Commercial Agent | Commercial Manager | Domain Expert | Security Expert | Auditor |
+| Resource | Action | ROOT | Platform Admin | Commercial Agent | Commercial Manager | Domain Expert | Security Expert | Auditor |
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | **Customers & Sites** | VIEW | ✅ | ✅ | ✅ (Assigned) | ✅ (Team) | ✅ (Assigned) | ✅ (Assigned) | ✅ |
 | | CREATE / UPDATE | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -55,4 +55,4 @@ The platform defines structured enterprise roles corresponding to telecom organi
 
 1. **Security-Sensitive Notes**: `expertReview.internalNotes` is automatically stripped by the API serialization layer unless the requesting user possesses `permission: expert_notes:view_confidential`.
 2. **Customer Contract & Margin Data**: Commercial financial margins are masked from technical domain specialists unless dual-roled.
-3. **Audit Immutability**: No role (including `SUPER_ADMIN`) can alter or delete rows in the `AuditLog` table.
+3. **Audit Immutability**: No role (including `ROOT`) can alter or delete rows in the `AuditLog` table.

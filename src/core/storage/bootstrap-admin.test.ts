@@ -7,20 +7,25 @@ import bcrypt from "bcryptjs";
  * Two layers are covered:
  *
  *   1. resolveBootstrapCredentials() — the PURE provisioning policy
- *      (production fail-loud vs. development defaults), no I/O.
+ *      (production fail-loud vs. development defaults), plus the demo-data
+ *      policy (shouldSeedDemoData: OFF by default in every environment).
  *   2. ensureBootstrapAdmin() — the store behaviour on a VIRGIN database:
  *      the admin must be literally the first row in `users`, be unique, hold
- *      a bcrypt hash (never plaintext), be audited, and never suppress or
- *      duplicate the demo personas seeded after it.
+ *      a bcrypt hash (never plaintext), be audited, and coexist with the
+ *      opt-in demo personas (ALLOW_DEMO_DATA=true) seeded after it.
  */
 
 // Must be set before the storage layer is first queried. An empty value means
 // "in-memory PGlite", giving this file a virgin database per run — which is
 // exactly what "first account ever" needs to be provable.
 process.env.TELCO_PG_DATA_DIR = "";
+// This file asserts the OPT-IN seeding path (7 personas + bootstrap admin);
+// the default-OFF policy is asserted separately in the pure-policy tests below.
+process.env.ALLOW_DEMO_DATA = "true";
 
 const {
   resolveBootstrapCredentials,
+  shouldSeedDemoData,
   DEV_BOOTSTRAP_ADMIN_EMAIL,
   DEV_BOOTSTRAP_ADMIN_PASSWORD,
   DatabaseRepository,
@@ -100,6 +105,22 @@ describe("resolveBootstrapCredentials (pure policy)", () => {
   });
 });
 
+describe("shouldSeedDemoData (demo-fixture policy)", () => {
+  it("is OFF by default in every environment (root-only fresh installs)", () => {
+    expect(shouldSeedDemoData(envOf({}))).toBe(false);
+    expect(shouldSeedDemoData(envOf({ NODE_ENV: "development" }))).toBe(false);
+    expect(shouldSeedDemoData(envOf({ NODE_ENV: "production" }))).toBe(false);
+  });
+
+  it("is ON only for an explicit ALLOW_DEMO_DATA=true", () => {
+    expect(shouldSeedDemoData(envOf({ ALLOW_DEMO_DATA: "true" }))).toBe(true);
+    // Anything else — "false", "1", "" — stays off (no truthy guessing).
+    expect(shouldSeedDemoData(envOf({ ALLOW_DEMO_DATA: "false" }))).toBe(false);
+    expect(shouldSeedDemoData(envOf({ ALLOW_DEMO_DATA: "1" }))).toBe(false);
+    expect(shouldSeedDemoData(envOf({ ALLOW_DEMO_DATA: "" }))).toBe(false);
+  });
+});
+
 describe("bootstrap administrator (virgin store)", () => {
   it("is the FIRST row ever written to `users` (before the demo personas)", async () => {
     // First repository call triggers bootstrap, then demo seeding.
@@ -116,7 +137,7 @@ describe("bootstrap administrator (virgin store)", () => {
     const founders = users.filter((u) => u.email === DEV_BOOTSTRAP_ADMIN_EMAIL);
     expect(founders.length).toBe(1);
     expect(founders[0].id).toBe("USR-ADMIN-001");
-    expect(founders[0].role).toBe("SUPER_ADMIN"); // manages RBAC
+    expect(founders[0].role).toBe("ROOT"); // manages RBAC
     expect(founders[0].isActive).not.toBe(false);
 
     // Demo fixtures were NOT suppressed by the bootstrap admin.

@@ -158,4 +158,17 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 `,
   },
+  {
+    id: "002",
+    name: "rename_super_admin_to_root",
+    sql: `
+-- The founding administrator's role token was renamed SUPER_ADMIN -> ROOT
+-- (there is exactly ONE root account per store). Idempotent: matches nothing
+-- on a fresh store or one already migrated. Historical audit_log rows are
+-- append-only by design and are intentionally NOT rewritten — they remain an
+-- immutable record of the state at the time.
+UPDATE users SET role = 'ROOT' WHERE role = 'SUPER_ADMIN';
+UPDATE users SET name = 'Root Administrator' WHERE name = 'Super Administrator';
+`,
+  },
 ];

@@ -9,6 +9,11 @@ import { User, UserRole, SolutionCase } from "../domain/types";
 // store-consulting assertions below pass or fail depending on history.
 // It also avoids two processes ever holding the same PGlite directory.
 process.env.TELCO_PG_DATA_DIR = "";
+// The store-backed fixtures below reference a seeded persona as the customer's
+// account manager (FK: customers.account_manager_id → users.id), so this file
+// explicitly opts into the demo fixtures. The default-OFF policy itself is
+// asserted in storage/bootstrap-admin.test.ts.
+process.env.ALLOW_DEMO_DATA = "true";
 
 const { ApiGuard } = await import("./api-guard");
 const { RbacGuard, ROLE_PERMISSIONS } = await import("./rbac");
@@ -253,7 +258,7 @@ describe("RBAC portfolio-visibility permission", () => {
 
   it("is granted to managers, admins, presales, operations and audit", () => {
     const roles: User["role"][] = [
-      "SUPER_ADMIN",
+      "ROOT",
       "PLATFORM_ADMIN",
       "COMMERCIAL_MANAGER",
       "PRESALES_ENGINEER",

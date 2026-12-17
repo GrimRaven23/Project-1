@@ -124,10 +124,11 @@ JWT_SECRET=super-secret-dev-jwt-key-change-in-production-min-32-chars-long!
 
 > ⚠️ **IMPORTANT**: Never commit `.env.local` to version control. The `.gitignore` already excludes it.
 >
-> **Note**: outside production the datastore seeds itself on first use with
-> clearly fictional demo data (`@example.test` personas, "(Demo)" customers).
-> In production the app starts empty unless `TELCO_ALLOW_SEEDING=true` is
-> explicitly set — never do that in a real deployment.
+> **Note**: NO demo data is seeded, in any environment. A fresh store starts
+> with exactly one account — the founding **ROOT administrator** — and no
+> records. The fictional fixtures (`@example.test` personas, "(Demo)"
+> customers) load only when you explicitly opt in with `ALLOW_DEMO_DATA=true`
+> (local demos only — never in a real deployment).
 
 ### 4. Start the Development Server
 
@@ -175,11 +176,11 @@ Once running, you can navigate to:
 | **Audit Log** | `/audit` | Immutable audit trail viewer |
 | **Admin** | `/admin` | Platform administration panel |
 
-#### Founding Administrator (real account)
+#### Root Access (the first account)
 
-Every store gets a **founding administrator** — the FIRST account ever,
-created automatically before any demo fixture. It provisions every other
-account and manages roles (RBAC) from `/admin`:
+Every store is founded by exactly ONE **ROOT administrator** — the FIRST
+account ever, created automatically before anything else. It provisions every
+other account and assigns roles (RBAC) from `/admin`:
 
 ```
 Email:    admin@telcoqualify.local
@@ -191,31 +192,34 @@ Password: TelecomDemo2026!   (development default)
 - **Production**: an empty store refuses to start unless BOTH variables are
   set (fail-loud `SECURITY FAULT` — a deployment nobody can sign in to must
   not boot silently). Once any account exists, bootstrap never runs again.
-- The account is real: it never appears in the demo persona panel
-  (`/api/dev/personas` returns only `@example.test` fixtures), and the server
-  enforces self-lockout guards (you cannot deactivate yourself or change your
-  own role) and a last-manager guard (updates that would leave zero
-  `admin:manage_users` holders are rejected with 409).
+- The account is real and unique: no other account exists on a fresh install,
+  the server enforces self-lockout guards (you cannot deactivate yourself or
+  change your own role), and a last-manager guard (updates that would leave
+  zero `admin:manage_users` holders are rejected with 409).
+- Only `ROOT` can mint or modify admin-level accounts (`ROOT` /
+  `PLATFORM_ADMIN`) — enforced server-side, not just in the UI.
 
-#### Demo Access (Development Only)
+#### Creating Accounts (no demo accounts)
 
-The application ships with **clearly fictional demo personas** (`*@example.test`,
-names like "Commercial Agent (Demo)") that are seeded automatically outside
-production. Sign in with any of them — they all share this demo password:
+There are **no demo accounts or personas** — in any environment. Sign in as
+ROOT and provision exactly the accounts your team needs through `/admin`
+(or `POST /api/admin/users`); each account signs in with the temporary
+password you set and is bound by the RBAC permission matrix.
 
-```
-Email:    commercial.demo@example.test
-Password: TelecomDemo2026!
-```
+For local demos you can optionally load the clearly fictional fixtures
+(`@example.test` personas, "(Demo)" customers) with `ALLOW_DEMO_DATA=true`
+— never set this in a real deployment.
 
-The full persona list is served by `GET /api/dev/personas` — a **dev-only**
-endpoint that hard-returns 403 when `NODE_ENV=production`.
+The E2E journeys follow the same rule: they provision their own
+`@example.test` fixtures through the real APIs at runtime, so the test suite
+never depends on seeded data.
 
 #### Role Switching (Development)
 
-When running outside production, a **Role Switcher** appears in the
-navigation bar after login. It issues a real signed session for the selected
-demo persona (via `/api/dev/switch`) so you can see how the interface adapts:
+When running outside production and at least one other account exists, a
+**Role Switcher** appears in the navigation bar after login. It issues a real
+signed session for the selected account (via `/api/dev/switch`) so you can
+see how the interface adapts:
 
 - `COMMERCIAL_AGENT` — Standard commercial user (scoped to own accounts/cases)
 - `COMMERCIAL_MANAGER` — Manager with approval authority
@@ -357,12 +361,8 @@ This runs TypeScript in strict mode (`noEmit`) to verify all types without produ
 
 | Environment | Purpose | Datastore |
 |-------------|---------|-----------|
-| **Development** | Local coding & testing | In-memory repository, seeded with fictional demo data |
-| **Staging / Production** | Deployed evaluation | In-memory repository, **starts empty** (no seeding) — data does not survive a restart |
-
-> ⚠️ The platform does **not** yet persist data. Treat it as a workflow
-> demonstration, not a system of record, until the persistent-datastore
-> milestone lands (see [Known Limitations](#-known-limitations)).
+| **Development** | Local coding & testing | Embedded Postgres (PGlite) under `.data/pglite` — persists across restarts. **No demo data** by default; opt in with `ALLOW_DEMO_DATA=true` |
+| **Staging / Production** | Deployed evaluation | Real PostgreSQL via `DATABASE_URL` (required — startup fails without it). **Starts empty**: one ROOT account, no fixtures |
 
 ### Production Environment Variables
 
@@ -372,18 +372,32 @@ This runs TypeScript in strict mode (`noEmit`) to verify all types without produ
 # Required for Production
 NODE_ENV=production
 
+# Required datastore (application refuses to start without it in production)
+DATABASE_URL=postgresql://user:password@host:5432/telcoqualify
+
 # Security (MUST change from defaults!)
 # The application refuses to start in production without it (or if < 32 chars).
 JWT_SECRET=<generate-a-secure-64-char-random-string>
+
+# Founding ROOT administrator (required while the user store is empty)
+BOOTSTRAP_ADMIN_EMAIL=<root@your-company.com>
+BOOTSTRAP_ADMIN_PASSWORD=<strong-password-min-12-chars>
+
+# Mail (production refuses to start without a configured relay, or SMTP_DISABLED=1)
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_FROM=TelcoQualify <no-reply@example.com>
 ```
 
-Any other variables (`PORT`, `APP_URL`, `DATABASE_*`, `STORAGE_*`, `LOG_LEVEL`, feature flags) are **not read by the application** — configuring them has no effect. `.env.example` documents the real surface.
+`.env.example` documents the full (and only) variable surface the application reads.
 
 ### Production Deployment Checklist
 
 - [ ] Set `NODE_ENV=production`
+- [ ] Set `DATABASE_URL` to a real PostgreSQL (application startup fails without it)
 - [ ] Generate a strong `JWT_SECRET` (minimum 32 characters): `openssl rand -base64 48`
-- [ ] Confirm `TELCO_ALLOW_SEEDING` is **unset** (default: production starts clean)
+- [ ] Set `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` (founding ROOT account)
+- [ ] Confirm `ALLOW_DEMO_DATA` is **unset** (default: no fixtures, anywhere)
 - [ ] Set proper `APP_URL` with HTTPS
 - [ ] Configure reverse proxy (Nginx/Caddy) with TLS
 - [ ] Enable HSTS headers
@@ -550,7 +564,7 @@ See [docs/RBAC.md](docs/RBAC.md) for the complete permission matrix.
 
 | Role | Access Level |
 |------|-------------|
-| `SUPER_ADMIN` | Full platform control |
+| `ROOT` | Full platform control |
 | `PLATFORM_ADMIN` | Configuration & user management |
 | `COMMERCIAL_AGENT` | Customer cases & standard catalog |
 | `COMMERCIAL_MANAGER` | Agent scope + approval authority |
@@ -605,8 +619,8 @@ Verified during the 2026-10 inherited-state audit (details in
 
 ### Root / Admin Role Hierarchy
 
-- **`SUPER_ADMIN` (Founding Root)**: Bootstrapped automatically on an empty store from `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` (in development: `admin@telcoqualify.local` / `TelecomDemo2026!`). Only `SUPER_ADMIN` can mint or modify admin-level accounts (`SUPER_ADMIN` / `PLATFORM_ADMIN`).
-- **`PLATFORM_ADMIN`**: Can manage standard user accounts (`COMMERCIAL_*`, `PRESALES_ENGINEER`, `*_EXPERT`, `OPERATIONS_PROVISIONING`, `AUDITOR_COMPLIANCE`), but is blocked server-side (`403`) from creating peer admins or modifying `SUPER_ADMIN` / `PLATFORM_ADMIN` rows.
+- **`ROOT` (Founding Root)**: Bootstrapped automatically on an empty store from `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` (in development: `admin@telcoqualify.local` / `TelecomDemo2026!`). Only `ROOT` can mint or modify admin-level accounts (`ROOT` / `PLATFORM_ADMIN`).
+- **`PLATFORM_ADMIN`**: Can manage standard user accounts (`COMMERCIAL_*`, `PRESALES_ENGINEER`, `*_EXPERT`, `OPERATIONS_PROVISIONING`, `AUDITOR_COMPLIANCE`), but is blocked server-side (`403`) from creating peer admins or modifying `ROOT` / `PLATFORM_ADMIN` rows.
 
 ### Deploying to Vercel
 

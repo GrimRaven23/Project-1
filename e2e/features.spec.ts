@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { login, apiGet, BOOTSTRAP_ADMIN, DEV_PASSWORD, PERSONAS } from "./helpers";
+import { login, apiGet, ensureFixtures, BOOTSTRAP_ADMIN, DEV_PASSWORD, PERSONAS } from "./helpers";
 
 /**
  * E2E JOURNEY — i18n FR/EN switching, Customer Detail (contacts/sites),
@@ -37,6 +37,7 @@ test.describe("journey: i18n, customer detail, documents & root RBAC", () => {
 
   test("customer detail page supports adding a contact and a site", async ({ page }) => {
     await login(page, PERSONAS.commercial);
+    await ensureFixtures(page);
 
     const customers = await apiGet<{ data: Array<{ id: string; companyName: string }> }>(
       page,
@@ -86,6 +87,7 @@ test.describe("journey: i18n, customer detail, documents & root RBAC", () => {
 
   test("case workspace downloads a brief and records document metadata", async ({ page }) => {
     await login(page, PERSONAS.commercial);
+    await ensureFixtures(page);
 
     const cases = await apiGet<{ data: Array<{ id: string; caseNumber: string }> }>(
       page,
@@ -106,10 +108,10 @@ test.describe("journey: i18n, customer detail, documents & root RBAC", () => {
     expect(download.suggestedFilename()).toMatch(/\.html$/);
   });
 
-  test("PLATFORM_ADMIN cannot mint or modify SUPER_ADMIN/PLATFORM_ADMIN accounts", async ({
+  test("PLATFORM_ADMIN cannot mint or modify ROOT/PLATFORM_ADMIN accounts", async ({
     page,
   }) => {
-    // 1. SUPER_ADMIN mints a PLATFORM_ADMIN account.
+    // 1. ROOT mints a PLATFORM_ADMIN account.
     await login(page, BOOTSTRAP_ADMIN.email, DEV_PASSWORD);
     const platformEmail = `platform.${stamp}@telcoqualify.local`;
     const platformPass = `Platform-${stamp}-Pass!`;
@@ -128,14 +130,14 @@ test.describe("journey: i18n, customer detail, documents & root RBAC", () => {
     // 2. Sign in as PLATFORM_ADMIN and verify root-only invariants.
     await login(page, platformEmail, platformPass);
 
-    // Attempt to create a SUPER_ADMIN as PLATFORM_ADMIN → 403.
+    // Attempt to create a ROOT as PLATFORM_ADMIN → 403.
     const createRoot = await page.request.post("/api/admin/users", {
       data: {
         name: "Unauthorized Root",
         email: `unauth.root.${stamp}@example.test`,
         department: "Security",
         password: "StrongPassword123!",
-        role: "SUPER_ADMIN",
+        role: "ROOT",
       },
     });
     expect(createRoot.status()).toBe(403);
@@ -152,7 +154,7 @@ test.describe("journey: i18n, customer detail, documents & root RBAC", () => {
     });
     expect(createPeer.status()).toBe(403);
 
-    // Attempt to deactivate the bootstrap SUPER_ADMIN → 403.
+    // Attempt to deactivate the bootstrap ROOT → 403.
     const touchRoot = await page.request.patch(`/api/admin/users/${BOOTSTRAP_ADMIN.id}`, {
       data: { isActive: false },
     });

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { login, logout, apiGet, PERSONAS } from "./helpers";
+import { login, logout, apiGet, ensureFixtures, PERSONAS } from "./helpers";
 
 /**
  * E2E JOURNEY 4 — Expert flow, including restricted-note confidentiality.
@@ -23,13 +23,14 @@ test.describe("journey: expert flow", () => {
 
   test("commercial raises a specialist escalation", async ({ page }) => {
     await login(page, PERSONAS.commercial);
+    await ensureFixtures(page);
 
     // Find a real case through the API, then open it in the UI.
     const cases = await apiGet<{ data: Array<{ id: string; caseNumber: string }> }>(
       page,
       "/api/cases"
     );
-    expect(cases.data.length, "seeded development case required").toBeGreaterThan(0);
+    expect(cases.data.length, "a fixture case must exist").toBeGreaterThan(0);
     caseId = cases.data[0].id;
     caseNumber = cases.data[0].caseNumber;
 

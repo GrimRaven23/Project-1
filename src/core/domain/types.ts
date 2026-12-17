@@ -4,7 +4,7 @@
  */
 
 export type UserRole =
-  | "SUPER_ADMIN"
+  | "ROOT"
   | "PLATFORM_ADMIN"
   | "COMMERCIAL_AGENT"
   | "COMMERCIAL_MANAGER"

@@ -1,17 +1,17 @@
 import { test, expect } from "@playwright/test";
-import { login, logout, BOOTSTRAP_ADMIN, DEV_PASSWORD, PERSONAS } from "./helpers";
+import { login, logout, ensurePersona, BOOTSTRAP_ADMIN, DEV_PASSWORD, PERSONAS } from "./helpers";
 
 /**
- * E2E JOURNEY — RBAC provisioning by the founding administrator.
+ * E2E JOURNEY — RBAC provisioning by the founding ROOT administrator.
  *
- * The bootstrap admin (src/core/storage/bootstrap-admin policy) is a REAL,
- * non-demo account and the FIRST row of the store. These journeys prove the
- * full loop an operator actually uses:
+ * The bootstrap admin (src/core/storage/bootstrap-admin policy) is a REAL
+ * account and the FIRST row of the store — no demo data is seeded at all.
+ * These journeys prove the full loop an operator actually uses:
  *
  *   1. sign in as the founding admin → provision an account through the UI
  *   2. the provisioned account signs in with its temporary password and is
  *      refused user management (least privilege), and the founding admin
- *      never leaks into the demo persona panel
+ *      never leaks into the dev persona endpoint
  *   3. self-lockout guards: no controls on your own row, and the API rejects
  *      self-deactivation / self-role-change
  */
@@ -60,7 +60,7 @@ test.describe("journey: admin RBAC provisioning", () => {
         email: `escalation.${stamp}@telcoqualify.local`,
         department: "Nowhere",
         password: "Escalation-Pass-123!",
-        role: "SUPER_ADMIN",
+        role: "ROOT",
       },
     });
     expect(createAttempt.status()).toBe(403);
@@ -70,6 +70,22 @@ test.describe("journey: admin RBAC provisioning", () => {
 
   test("self-lockout guards hide own-row controls and the API rejects them", async ({ page }) => {
     await login(page, BOOTSTRAP_ADMIN.email, DEV_PASSWORD);
+
+    // A non-self row must exist to prove the controls are hidden only on the
+    // own row. The persona is provisioned on demand (no demo accounts are
+    // seeded) BEFORE the directory renders, so its row is present without a
+    // refresh — and its real ID is resolved from the API instead of assuming
+    // a seeded one.
+    await ensurePersona(page.request, PERSONAS.commercial);
+    const usersRes = await page.request.get("/api/admin/users");
+    expect(
+      usersRes.ok(),
+      `the directory must be readable for ROOT, got ${usersRes.status()}`
+    ).toBeTruthy();
+    const users = (await usersRes.json()) as { data: Array<{ id: string; email: string }> };
+    const otherRow = users.data.find((u) => u.email === PERSONAS.commercial);
+    expect(otherRow, "the provisioned persona must appear in the directory").toBeTruthy();
+
     await page.goto("/admin");
 
     // Own row renders NO role select / deactivate control (the API would
@@ -80,7 +96,7 @@ test.describe("journey: admin RBAC provisioning", () => {
     ).toHaveCount(0);
 
     // Other rows DO have controls — the hiding is specific to the own row.
-    await expect(page.locator("#role-USR-COMM-01")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(`#role-${otherRow!.id}`)).toBeVisible({ timeout: 15_000 });
 
     // Server-side invariants (the UI is not the security boundary).
     const deactivateSelf = await page.request.patch(
@@ -97,7 +113,9 @@ test.describe("journey: admin RBAC provisioning", () => {
     expect((await demoteSelf.json()).error).toMatch(/your own role/i);
 
     // The founding admin is a real account → it must NEVER appear in the
-    // demo persona panel (which serves only @example.test fixtures).
+    // dev persona endpoint (which serves only @example.test fixtures).
+    // The fixture persona is provisioned on demand — no demo data is seeded.
+    await ensurePersona(page.request, PERSONAS.commercial);
     const personasRes = await page.request.get("/api/dev/personas");
     if (personasRes.status() !== 403) {
       const body = (await personasRes.json()) as { data: Array<{ email: string }> };
@@ -106,7 +124,7 @@ test.describe("journey: admin RBAC provisioning", () => {
       expect(body.data.some((p) => p.email === BOOTSTRAP_ADMIN.email)).toBe(false);
     }
 
-    // The demo personas (E2E fixtures) remain intact.
+    // The journey personas remain usable E2E fixtures (provisioned on demand).
     expect(Object.values(PERSONAS)).toContain("commercial.demo@example.test");
   });
 });

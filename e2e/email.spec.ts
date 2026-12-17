@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { login, apiGet, PERSONAS } from "./helpers";
+import { login, apiGet, ensureFixtures, PERSONAS } from "./helpers";
 
 /**
  * E2E JOURNEY 5 — Local email delivery through the SMTP catcher.
@@ -37,6 +37,7 @@ test.describe("journey: local email (SMTP catcher)", () => {
     const before = (await (await request.get(`${CATCHER_URL}/api/v1/messages`)).json()) as MailpitList;
 
     await login(page, PERSONAS.commercial);
+    await ensureFixtures(page);
     const cases = await apiGet<{ data: Array<{ id: string; caseNumber: string }> }>(
       page,
       "/api/cases"

@@ -8,7 +8,7 @@ import { z } from "zod";
 
 /**
  * POST /api/customers — create a customer.
- * Guarded by `customers:create` (SUPER_ADMIN, PLATFORM_ADMIN, COMMERCIAL_*).
+ * Guarded by `customers:create` (ROOT, PLATFORM_ADMIN, COMMERCIAL_*).
  */
 export async function POST(request: NextRequest) {
   const guard = await ApiGuard.verifyAccess(request, "customers:create");
@@ -103,9 +103,15 @@ export async function GET(request: NextRequest) {
   let customers = await DatabaseRepository.getCustomers(search);
 
   // Scope to the caller's own accounts unless they hold customers:view_all.
-  // (canAccessCustomer also grants experts access to customers behind their cases.)
+  // (canAccessCustomer also grants experts access to customers behind their
+  // cases — it consults the store, so it is async and MUST be awaited here:
+  // filtering with the raw Promise would keep every row, since a Promise is
+  // always truthy.)
   if (!RbacGuard.hasPermission(user.role, "customers:view_all")) {
-    customers = customers.filter((c) => ApiGuard.canAccessCustomer(user, c));
+    const decisions = await Promise.all(
+      customers.map((c) => ApiGuard.canAccessCustomer(user, c))
+    );
+    customers = customers.filter((_, i) => decisions[i]);
   }
 
   return NextResponse.json({

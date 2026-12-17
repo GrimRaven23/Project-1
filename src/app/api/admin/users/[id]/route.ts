@@ -22,7 +22,7 @@ import bcrypt from "bcryptjs";
  *      workspace permanently unadministrable.
  *   3. Secret hygiene — the password is hashed (bcrypt cost 10) and the
  *      response never contains any hash.
- *   4. Root-only admin tier — only SUPER_ADMIN may grant an admin-level role
+ *   4. Root-only admin tier — only ROOT may grant an admin-level role
  *      or modify an account that already holds one (a PLATFORM_ADMIN cannot
  *      demote, deactivate or reset the root).
  */
@@ -68,7 +68,7 @@ export async function PATCH(
   }
 
   // Invariant 4: root-only admin tier.
-  //   a) granting an admin-level role is SUPER_ADMIN's exclusive right;
+  //   a) granting an admin-level role is ROOT's exclusive right;
   //   b) modifying an account that already holds an admin-level role
   //      (role, active state or password) is too — except on your own row,
   //      which invariant 1 already constrains.
@@ -76,7 +76,7 @@ export async function PATCH(
     return NextResponse.json(
       {
         error:
-          "Only the Super Administrator can grant admin-level roles (SUPER_ADMIN / PLATFORM_ADMIN)",
+          "Only the ROOT administrator can grant admin-level roles (ROOT / PLATFORM_ADMIN)",
       },
       { status: 403 }
     );
@@ -87,7 +87,7 @@ export async function PATCH(
     !canManageAdminLevelTarget(actor.role, target.role)
   ) {
     return NextResponse.json(
-      { error: "Only the Super Administrator can modify an admin-level account" },
+      { error: "Only the ROOT administrator can modify an admin-level account" },
       { status: 403 }
     );
   }

@@ -476,7 +476,7 @@ export const en: TranslationDictionary = {
     directoryTitle: "Enterprise User Directory",
     loading: "Loading accounts...",
     deniedA: "The user directory requires the",
-    deniedB: "permission (Super Admin / Platform Admin).",
+    deniedB: "permission (ROOT / Platform Admin).",
     directoryError: "Could not load the account directory. Please retry.",
     emptyDirectory: "No accounts found.",
     inactive: "INACTIVE",
@@ -488,7 +488,7 @@ export const en: TranslationDictionary = {
     activate: "Activate",
     matrixTitle: "Active RBAC Permission Matrix",
     colPermission: "Resource Permission",
-    rootOnlyHint: "Only the Super Administrator (root) can grant or modify admin-level roles."
+    rootOnlyHint: "Only the ROOT administrator can grant or modify admin-level roles."
   },
   errors: {
     notFoundTitle: "Page Not Found",
@@ -553,7 +553,7 @@ export const en: TranslationDictionary = {
     CRITICAL: "Critical"
   },
   roles: {
-    SUPER_ADMIN: "Super Administrator",
+    ROOT: "Root Administrator",
     PLATFORM_ADMIN: "Platform Administrator",
     COMMERCIAL_AGENT: "Commercial Agent",
     COMMERCIAL_MANAGER: "Commercial Manager",

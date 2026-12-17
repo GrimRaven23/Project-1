@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { login, logout, waitForHydration, sessionCookie, PERSONAS, DEV_PASSWORD } from "./helpers";
+import { login, logout, waitForHydration, sessionCookie, ensurePersona, PERSONAS, DEV_PASSWORD } from "./helpers";
 
 /**
  * E2E JOURNEY 1 — Authentication.
@@ -62,7 +62,9 @@ test.describe("journey: login", () => {
   });
 
   test("dev personas endpoint exposes only @example.test identities", async ({ page }) => {
-    // Development-only endpoint; must never contain real addresses.
+    // Development-only endpoint; must never contain real addresses. The
+    // journey persona is provisioned on demand (no demo data is seeded).
+    await ensurePersona(page.request, PERSONAS.commercial);
     const res = await page.request.get("/api/dev/personas");
     if (res.status() === 403) test.skip(); // production build — endpoint correctly disabled
     const body = await res.json();
@@ -70,7 +72,7 @@ test.describe("journey: login", () => {
     for (const p of body.data) {
       expect(p.email.endsWith("@example.test")).toBe(true);
     }
-    // Shared documented demo password constant sanity (guard against drift).
+    // Shared documented development password constant sanity (guard against drift).
     expect(DEV_PASSWORD).toBe("TelecomDemo2026!");
   });
 });

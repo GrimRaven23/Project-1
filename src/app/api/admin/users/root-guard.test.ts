@@ -35,7 +35,7 @@ const mkUser = (
   isActive: true,
 });
 
-const root = mkUser("USR-ROOT-GT", "Root Guard Test", "root-guard@example.test", "SUPER_ADMIN");
+const root = mkUser("USR-ROOT-GT", "Root Guard Test", "root-guard@example.test", "ROOT");
 const platform = mkUser("USR-PLAT-GT", "Platform Guard Test", "platform-guard@example.test", "PLATFORM_ADMIN");
 // Two distinct admin-level targets: rejection tests demote nothing, so the
 // success test below can safely demote its own target regardless of order.
@@ -80,16 +80,16 @@ describe("Root-only admin tier — POST /api/admin/users", () => {
       api("POST", createUserBody({ email: "mint-peer@example.test", role: "PLATFORM_ADMIN" }), platform)
     );
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toMatch(/Super Administrator/);
+    expect((await res.json()).error).toMatch(/ROOT administrator/);
     expect(await DatabaseRepository.getUserByEmail("mint-peer@example.test")).toBeUndefined();
   });
 
-  it("rejects a PLATFORM_ADMIN minting a SUPER_ADMIN with 403", async () => {
+  it("rejects a PLATFORM_ADMIN minting a ROOT with 403", async () => {
     const res = await postUser(
-      api("POST", createUserBody({ email: "mint-root@example.test", role: "SUPER_ADMIN" }), platform)
+      api("POST", createUserBody({ email: "mint-root@example.test", role: "ROOT" }), platform)
     );
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toMatch(/Super Administrator/);
+    expect((await res.json()).error).toMatch(/ROOT administrator/);
     expect(await DatabaseRepository.getUserByEmail("mint-root@example.test")).toBeUndefined();
   });
 
@@ -102,7 +102,7 @@ describe("Root-only admin tier — POST /api/admin/users", () => {
     expect(created?.role).toBe("COMMERCIAL_AGENT");
   });
 
-  it("lets SUPER_ADMIN mint an admin-level account", async () => {
+  it("lets ROOT mint an admin-level account", async () => {
     const res = await postUser(
       api("POST", createUserBody({ email: "root-mint-admin@example.test", role: "PLATFORM_ADMIN" }), root)
     );
@@ -143,7 +143,7 @@ describe("Root-only admin tier — PATCH /api/admin/users/[id]", () => {
   it("keeps the self-lockout guard ahead of the root guard", async () => {
     // Changing your own role must stay a 400 self-lockout error even when the
     // requested role is admin-level — the root guard must not run first.
-    const roleRes = await patch(platform, { role: "SUPER_ADMIN" }, platform);
+    const roleRes = await patch(platform, { role: "ROOT" }, platform);
     expect(roleRes.status).toBe(400);
     expect((await roleRes.json()).error).toMatch(/your own role/);
 
@@ -161,7 +161,7 @@ describe("Root-only admin tier — PATCH /api/admin/users/[id]", () => {
     expect(JSON.stringify(await res.json())).not.toContain(updated?.passwordHash);
   });
 
-  it("lets SUPER_ADMIN demote an admin-level account", async () => {
+  it("lets ROOT demote an admin-level account", async () => {
     const res = await patch(adminTargetDemote, { role: "COMMERCIAL_AGENT" }, root);
     expect(res.status).toBe(200);
     expect((await DatabaseRepository.getUserById(adminTargetDemote.id))?.role).toBe("COMMERCIAL_AGENT");

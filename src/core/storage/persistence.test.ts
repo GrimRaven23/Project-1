@@ -8,7 +8,7 @@ import { describe, it, expect, beforeAll } from "vitest";
  * could never provide:
  *
  *   1. schema migrations apply on a virgin database
- *   2. seeded development fixtures load idempotently
+ *   2. the opt-in demo fixtures (ALLOW_DEMO_DATA=true) load idempotently
  *   3. the business invariants live in the DATABASE (UNIQUE / FK / CHECK),
  *      not just in application code
  *   4. optimistic concurrency rejects a stale writer
@@ -18,6 +18,9 @@ import { describe, it, expect, beforeAll } from "vitest";
 // Must be set before the storage layer is first queried. An empty value means
 // "in-memory PGlite", giving this file a virgin database per run.
 process.env.TELCO_PG_DATA_DIR = "";
+// This suite proves the OPT-IN fixture path, so it opts in explicitly; the
+// default-off policy is covered by bootstrap-admin.test.ts.
+process.env.ALLOW_DEMO_DATA = "true";
 
 const { DatabaseRepository } = await import("../storage/database");
 const { AuditService } = await import("../audit/audit-logger");
@@ -48,6 +51,30 @@ describe("persistence layer", () => {
     const { rows } = await query("SELECT id FROM schema_migrations ORDER BY id");
     const applied = rows.map((r) => r.id);
     for (const m of MIGRATIONS) expect(applied).toContain(m.id);
+  });
+
+  it("002 renames a legacy SUPER_ADMIN row to ROOT (idempotent data migration)", async () => {
+    // Simulate a store written before the ROOT rename: old role token AND old
+    // display label in the same row.
+    await query(
+      `INSERT INTO users (id, email, name, role, department, is_active)
+       VALUES ('USR-LEGACY-1', 'legacy@old-store.test', 'Super Administrator', 'SUPER_ADMIN', 'IT', TRUE)
+       ON CONFLICT (id) DO NOTHING`
+    );
+
+    // Re-run the migration's SQL exactly as the runner would (multi-statement
+    // batch). It is already tracked as applied — the statements themselves
+    // must be idempotent and rewrite the legacy row.
+    const migration = MIGRATIONS.find((m) => m.id === "002");
+    expect(migration, "migration 002 must exist").toBeDefined();
+    const { client } = await getDb();
+    await client.exec(migration!.sql);
+
+    const { rows } = await query(
+      "SELECT role, name FROM users WHERE id = 'USR-LEGACY-1'"
+    );
+    expect(rows[0].role).toBe("ROOT");
+    expect(rows[0].name).toBe("Root Administrator");
   });
 
   it("loads deterministic @example.test development personas", async () => {
