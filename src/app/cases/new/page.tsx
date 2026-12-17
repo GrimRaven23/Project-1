@@ -176,7 +176,7 @@ export default function NewCasePage() {
 
   if (loading) {
     return (
-      <div role="status" className="max-w-2xl mx-auto py-16 flex items-center justify-center gap-2 text-sm text-slate-400">
+      <div role="status" className="max-w-2xl mx-auto py-16 flex items-center justify-center gap-2 text-sm text-slate-600 dark:text-slate-400">
         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t.common.loading}
       </div>
     );
@@ -328,7 +328,7 @@ export default function NewCasePage() {
                         onChange={() => toggleSite(s.id)}
                         className="rounded border-slate-300"
                       />
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                      <MapPin className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" aria-hidden="true" />
                       <span className="text-xs text-slate-700 dark:text-slate-300">
                         <span className="font-semibold">{s.siteName}</span> — {s.city},{" "}
                         {s.country} • {s.areaSquareMeters} m² • {s.totalStaffCount} {t.caseNew.staffUnit}

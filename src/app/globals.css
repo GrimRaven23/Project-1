@@ -82,3 +82,17 @@ body {
 .badge-security {
   @apply bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800;
 }
+
+/* Respect the OS motion preference (WCAG 2.3.3): collapse every animation
+   and transition to effectively instant rather than removing them outright,
+   so state-change feedback (e.g. a status pill swapping) still occurs. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

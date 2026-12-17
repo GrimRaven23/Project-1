@@ -363,12 +363,12 @@ export default function AdminPage() {
         <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
           <Users className="w-4 h-4 text-blue-600" aria-hidden="true" /> {t.admin.directoryTitle}
           {directoryState === "ready" && directory && (
-            <span className="text-slate-400 font-normal">({directory.length})</span>
+            <span className="text-slate-600 dark:text-slate-400 font-normal">({directory.length})</span>
           )}
         </h3>
 
         {directoryState === "loading" && (
-          <div role="status" className="py-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+          <div role="status" className="py-8 text-center text-xs text-slate-600 dark:text-slate-400 flex items-center justify-center gap-2">
             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> {t.admin.loading}
           </div>
         )}
@@ -376,7 +376,7 @@ export default function AdminPage() {
         {directoryState === "denied" && (
           <div className="py-8 text-center space-y-1.5">
             <Lock className="w-4 h-4 mx-auto text-slate-300" aria-hidden="true" />
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               {t.admin.deniedA} <code>admin:manage_users</code> {t.admin.deniedB}
             </p>
           </div>
@@ -392,7 +392,7 @@ export default function AdminPage() {
         )}
 
         {directoryState === "ready" && (directory?.length ?? 0) === 0 && (
-          <div className="py-8 text-center text-xs text-slate-400">{t.admin.emptyDirectory}</div>
+          <div className="py-8 text-center text-xs text-slate-600 dark:text-slate-400">{t.admin.emptyDirectory}</div>
         )}
 
         {directoryState === "ready" && directory && directory.length > 0 && (
@@ -416,7 +416,7 @@ export default function AdminPage() {
                   </div>
                   <p className="text-[11px] text-slate-500">{u.email}</p>
                   <div className="flex items-center justify-between">
-                    <p className="text-[10px] text-slate-400 font-semibold">{u.department}</p>
+                    <p className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold">{u.department}</p>
                     {!u.isActive && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
                         {t.admin.inactive}

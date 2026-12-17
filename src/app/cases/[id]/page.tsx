@@ -38,7 +38,7 @@ import {
 function TabSpinner() {
   return (
     <div role="status" className="py-10 flex items-center justify-center">
-      <Loader2 className="w-5 h-5 animate-spin text-slate-400" aria-hidden="true" />
+      <Loader2 className="w-5 h-5 animate-spin text-slate-600 dark:text-slate-400" aria-hidden="true" />
     </div>
   );
 }

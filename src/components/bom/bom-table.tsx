@@ -139,7 +139,7 @@ export const BomTable: React.FC<BomTableProps> = ({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredItems.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="text-center py-10 text-slate-400">
+                  <td colSpan={10} className="text-center py-10 text-slate-600 dark:text-slate-400">
                     {t.bom.emptyBom}
                   </td>
                 </tr>
@@ -193,7 +193,7 @@ export const BomTable: React.FC<BomTableProps> = ({
                           <button
                             onClick={() => onDeleteItem(item.id)}
                             aria-label={`${t.bom.deleteItem}: ${item.productCode}`}
-                            className="p-1 text-slate-400 hover:text-red-600 rounded transition-colors"
+                            className="p-1 text-slate-600 dark:text-slate-400 hover:text-red-600 rounded transition-colors"
                           >
                             <Trash2 className="w-4 h-4" aria-hidden="true" />
                           </button>

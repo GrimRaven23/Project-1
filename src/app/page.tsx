@@ -174,9 +174,9 @@ export default function DashboardPage() {
           </div>
 
           {loading ? (
-            <div className="py-12 text-center text-sm text-slate-400">{t.dashboard.loadingCases}</div>
+            <div className="py-12 text-center text-sm text-slate-600 dark:text-slate-400">{t.dashboard.loadingCases}</div>
           ) : cases.length === 0 ? (
-            <div className="py-12 text-center text-sm text-slate-400">{t.dashboard.emptyCases}</div>
+            <div className="py-12 text-center text-sm text-slate-600 dark:text-slate-400">{t.dashboard.emptyCases}</div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {cases.map((sc) => (
@@ -221,16 +221,16 @@ export default function DashboardPage() {
                don't get this list. Say so instead of showing a silent void. */
             <div className="py-8 text-center space-y-1.5">
               <Lock className="w-4 h-4 mx-auto text-slate-300" aria-hidden="true" />
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 {t.dashboard.queueRestricted}
                 <br />
                 {t.dashboard.queueHint}
               </p>
             </div>
           ) : loading ? (
-            <div className="py-8 text-center text-xs text-slate-400">{t.dashboard.loadingEscalations}</div>
+            <div className="py-8 text-center text-xs text-slate-600 dark:text-slate-400">{t.dashboard.loadingEscalations}</div>
           ) : expertRequests.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400">
+            <div className="py-8 text-center text-xs text-slate-600 dark:text-slate-400">
               {t.dashboard.emptyQueue}
             </div>
           ) : (

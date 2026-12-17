@@ -136,7 +136,7 @@ export default function CustomersPage() {
       </div>
 
       <div className="relative max-w-md">
-        <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+        <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden="true" />
         <input
           type="text"
           value={search}
@@ -155,11 +155,11 @@ export default function CustomersPage() {
       )}
 
       {loading ? (
-        <div role="status" className="py-16 flex items-center justify-center gap-2 text-sm text-slate-400">
+        <div role="status" className="py-16 flex items-center justify-center gap-2 text-sm text-slate-600 dark:text-slate-400">
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t.customers.loading}
         </div>
       ) : customers.length === 0 ? (
-        <div className="py-16 text-center text-sm text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
+        <div className="py-16 text-center text-sm text-slate-600 dark:text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
           {search ? t.customers.emptySearch : t.customers.empty}
         </div>
       ) : (
@@ -175,7 +175,7 @@ export default function CustomersPage() {
                   <span className="text-[10px] font-mono font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 px-2 py-0.5 rounded">
                     {tr(t.segments, c.industrySegment)}
                   </span>
-                  <span className="text-[11px] font-mono text-slate-400">{c.sirenOrVat}</span>
+                  <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400">{c.sirenOrVat}</span>
                 </div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{c.companyName}</h3>
                 <p className="text-xs text-slate-500 mt-0.5">{t.customers.commercialOwner}: {c.accountManagerName}</p>
@@ -194,7 +194,7 @@ export default function CustomersPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
                 <span className="flex items-center gap-1.5">
                   <Building2 className="w-3.5 h-3.5" aria-hidden="true" /> {t.customers.accountId}: <span className="font-mono">{c.id}</span>
                 </span>

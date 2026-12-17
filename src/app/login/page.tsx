@@ -98,7 +98,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(59,130,246,0.15),rgba(255,255,255,0))] text-slate-100 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       {/* Top Bar with Language Toggle */}
       <div className="absolute top-6 right-8 flex items-center gap-3">
-        <span className="text-xs text-slate-400 font-medium">
+        <span className="text-xs text-slate-600 dark:text-slate-400 font-medium">
           {language === "fr" ? "Langue :" : "Language:"}
         </span>
         <button
@@ -117,7 +117,7 @@ export default function LoginPage() {
         <h1 className="text-3xl font-extrabold tracking-tight text-white">
           TelcoQualify <span className="text-blue-500">Enterprise</span>
         </h1>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
           {language === "fr"
             ? "Plateforme Commerciale & Qualification Technique Presales Telecom / FAI"
             : "Commercial Solution-Qualification & Presales Telecom Platform"}
@@ -139,7 +139,7 @@ export default function LoginPage() {
                 {language === "fr" ? "Identifiant Professionnel" : "Work Email Address"}
               </label>
               <div className="mt-1.5 relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-600 dark:text-slate-400">
                   <Mail className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <input
@@ -166,10 +166,10 @@ export default function LoginPage() {
                 <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
                   {language === "fr" ? "Mot de Passe" : "Password"}
                 </label>
-                {isDev && <span className="text-xs text-slate-400">Demo: {DEV_DEMO_PASSWORD}</span>}
+                {isDev && <span className="text-xs text-slate-600 dark:text-slate-400">Demo: {DEV_DEMO_PASSWORD}</span>}
               </div>
               <div className="mt-1.5 relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-600 dark:text-slate-400">
                   <Lock className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <input
@@ -206,7 +206,7 @@ export default function LoginPage() {
             <div className="mt-8 pt-6 border-t border-slate-800">
               <div className="flex items-center gap-2 mb-3">
                 <Sparkles className="w-4 h-4 text-amber-400" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                   {language === "fr" ? "Profils de Démonstration (1-Clic)" : "1-Click Demo Profiles"}
                 </h2>
               </div>
@@ -229,7 +229,7 @@ export default function LoginPage() {
                   >
                     <div className="truncate pr-2">
                       <p className="text-xs font-semibold text-white truncate">{user.name}</p>
-                      <p className="text-[10px] text-slate-400 truncate">{user.department}</p>
+                      <p className="text-[10px] text-slate-600 dark:text-slate-400 truncate">{user.department}</p>
                     </div>
                     <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-800 text-blue-300 flex-shrink-0">
                       {user.role.split("_")[0]}

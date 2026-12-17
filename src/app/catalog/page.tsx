@@ -56,7 +56,7 @@ export default function CatalogPage() {
       {/* Search & Domain Filter */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
         <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden="true" />
           <input
             type="text"
             placeholder={t.catalog.searchPlaceholder}
@@ -93,11 +93,11 @@ export default function CatalogPage() {
       )}
 
       {loading ? (
-        <div role="status" className="py-16 flex items-center justify-center gap-2 text-sm text-slate-400">
+        <div role="status" className="py-16 flex items-center justify-center gap-2 text-sm text-slate-600 dark:text-slate-400">
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t.catalog.loading}
         </div>
       ) : products.length === 0 ? (
-        <div className="py-16 text-center text-sm text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
+        <div className="py-16 text-center text-sm text-slate-600 dark:text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
           {t.catalog.empty}
         </div>
       ) : (
@@ -110,7 +110,7 @@ export default function CatalogPage() {
             <div>
               <div className="flex items-center justify-between gap-2 mb-2">
                 <Badge domain={prod.domain}>{tr(t.domains, prod.domain)}</Badge>
-                <span className="text-[11px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+                <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
                   v{prod.version} • {tr(t.statuses, prod.lifecycleState)}
                 </span>
               </div>
@@ -137,13 +137,13 @@ export default function CatalogPage() {
 
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
               <div>
-                <p className="text-[10px] text-slate-400">{t.catalog.capexLabel}</p>
+                <p className="text-[10px] text-slate-600 dark:text-slate-400">{t.catalog.capexLabel}</p>
                 <p className="font-bold text-slate-800 dark:text-slate-200">
                   {formatCurrency(prod.capexPriceEur, language)}
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-[10px] text-slate-400">{t.catalog.opexLabel}</p>
+                <p className="text-[10px] text-slate-600 dark:text-slate-400">{t.catalog.opexLabel}</p>
                 <p className="font-bold text-emerald-600 dark:text-emerald-400">
                   {formatCurrency(prod.opexMonthlyEur, language)}{t.catalog.perMonth}
                 </p>

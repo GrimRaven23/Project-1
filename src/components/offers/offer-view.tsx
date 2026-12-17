@@ -109,7 +109,7 @@ ${offer.approvalDate ? `<p><strong>${escapeHtml(t.offer.approvedTitle)}</strong>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border border-blue-200">
                 {tr(t.statuses, offer.status)}
               </span>
-              <span className="text-xs font-mono text-slate-400">
+              <span className="text-xs font-mono text-slate-600 dark:text-slate-400">
                 {t.offer.versionLabel}
                 {offer.version}
               </span>
@@ -139,7 +139,7 @@ ${offer.approvalDate ? `<p><strong>${escapeHtml(t.offer.approvedTitle)}</strong>
 
         {/* Executive Summary */}
         <div>
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2">
             {t.offer.executiveSummary}
           </h4>
           <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-100 dark:border-slate-800">
@@ -173,7 +173,7 @@ ${offer.approvalDate ? `<p><strong>${escapeHtml(t.offer.approvedTitle)}</strong>
 
         {/* Technical Assumptions */}
         <div>
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2">
             {t.offer.technicalAssumptions}
           </h4>
           <ul className="space-y-1.5">

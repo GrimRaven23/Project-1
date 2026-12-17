@@ -77,7 +77,7 @@ export default function CasesListPage() {
       {/* Search & Filter Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
         <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-600 dark:text-slate-400" />
           <input
             type="text"
             placeholder={t.common.search}
@@ -115,11 +115,11 @@ export default function CasesListPage() {
       )}
 
       {loading ? (
-        <div className="py-16 flex items-center justify-center gap-2 text-sm text-slate-400">
+        <div className="py-16 flex items-center justify-center gap-2 text-sm text-slate-600 dark:text-slate-400">
           <Loader2 className="w-4 h-4 animate-spin" /> {t.caseList.loading}
         </div>
       ) : filteredCases.length === 0 ? (
-        <div className="py-16 text-center text-sm text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
+        <div className="py-16 text-center text-sm text-slate-600 dark:text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
           {t.caseList.empty}
         </div>
       ) : (
@@ -136,9 +136,9 @@ export default function CasesListPage() {
                 </span>
                 <Badge status={sc.lifecycleState}>{tr(t.statuses, sc.lifecycleState)}</Badge>
                 <Badge priority={sc.priority}>{tr(t.priorities, sc.priority)}</Badge>
-                <span className="text-[10px] font-mono text-slate-400">v{sc.version}</span>
+                <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400">v{sc.version}</span>
               </div>
-              <span className="text-xs text-slate-400 flex items-center gap-1.5 font-mono">
+              <span className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1.5 font-mono">
                 <Calendar className="w-3.5 h-3.5" /> {t.common.updated}: {formatDate(sc.updatedAt, language)}
               </span>
             </div>

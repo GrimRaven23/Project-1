@@ -401,7 +401,7 @@ export const QuestionnaireForm: React.FC<QuestionnaireFormProps> = ({ initialDat
       <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-800">
         <div>
           {savedSuccess && (
-            <span role="status" className="flex items-center gap-1.5 text-xs text-emerald-600 font-semibold animate-in fade-in">
+            <span role="status" className="flex items-center gap-1.5 text-xs text-emerald-600 font-semibold">
               <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {t.questionnaire.savedOk}
             </span>
           )}

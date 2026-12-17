@@ -193,7 +193,7 @@ export default function CustomerDetailPage() {
   if (notFound) {
     return (
       <div className="max-w-2xl mx-auto py-16 text-center space-y-4">
-        <Building2 className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
+        <Building2 className="w-8 h-8 text-slate-600 dark:text-slate-400 mx-auto" aria-hidden="true" />
         <p className="text-sm text-slate-600 dark:text-slate-300">{t.customerDetail.notFound}</p>
         <ButtonLink href="/customers" variant="outline" size="sm">
           <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t.customerDetail.backToList}

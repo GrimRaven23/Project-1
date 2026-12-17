@@ -84,7 +84,7 @@ export default function AuditPage() {
 
       <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
         <div className="relative max-w-md">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden="true" />
           <input
             type="text"
             placeholder={t.audit.searchPlaceholder}
@@ -105,11 +105,11 @@ export default function AuditPage() {
 
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
         {loading ? (
-          <div role="status" className="py-16 flex items-center justify-center gap-2 text-sm text-slate-400">
+          <div role="status" className="py-16 flex items-center justify-center gap-2 text-sm text-slate-600 dark:text-slate-400">
             <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t.audit.loading}
           </div>
         ) : filteredLogs.length === 0 ? (
-          <div className="py-16 text-center text-sm text-slate-400">{t.audit.empty}</div>
+          <div className="py-16 text-center text-sm text-slate-600 dark:text-slate-400">{t.audit.empty}</div>
         ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -146,7 +146,7 @@ export default function AuditPage() {
                     </span>
                   </td>
                   <td className="py-3 px-4 font-mono">{log.caseNumber || log.resource}</td>
-                  <td className="py-3 px-4 font-mono text-[10px] text-slate-400">{log.correlationId}</td>
+                  <td className="py-3 px-4 font-mono text-[10px] text-slate-600 dark:text-slate-400">{log.correlationId}</td>
                 </tr>
               ))}
             </tbody>

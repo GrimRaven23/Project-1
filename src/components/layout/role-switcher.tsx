@@ -53,7 +53,7 @@ export const RoleSwitcher: React.FC = () => {
         <span className={`px-1.5 py-0.2 rounded text-[10px] border ${getRoleBadgeColor(currentUser.role)}`}>
           {tr(t.roles, currentUser.role)}
         </span>
-        <ChevronDown className="w-3 h-3 text-slate-400" aria-hidden="true" />
+        <ChevronDown className="w-3 h-3 text-slate-600 dark:text-slate-400" aria-hidden="true" />
       </button>
 
       {open && (

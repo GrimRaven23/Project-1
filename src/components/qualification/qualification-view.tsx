@@ -115,7 +115,7 @@ export const QualificationView: React.FC<QualificationViewProps> = ({
                 <div className="flex items-start justify-between gap-3 mb-2">
                   <div className="flex items-center gap-2">
                     <Badge domain={item.domain}>{tr(t.domains, item.domain)}</Badge>
-                    <span className="text-[11px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                    <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
                       {item.ruleCode}
                     </span>
                   </div>

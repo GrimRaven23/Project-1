@@ -121,11 +121,11 @@ export default function ExpertsTriagePage() {
       )}
 
       {loading ? (
-        <div role="status" className="py-16 flex items-center justify-center gap-2 text-sm text-slate-400">
+        <div role="status" className="py-16 flex items-center justify-center gap-2 text-sm text-slate-600 dark:text-slate-400">
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t.expert.loading}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="py-16 text-center text-sm text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
+        <div className="py-16 text-center text-sm text-slate-600 dark:text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
           {t.expert.empty}
         </div>
       ) : (
@@ -151,7 +151,7 @@ export default function ExpertsTriagePage() {
                     {tr(t.statuses, req.status)}
                   </span>
                 </div>
-                <span className="text-xs text-slate-400 font-mono">
+                <span className="text-xs text-slate-600 dark:text-slate-400 font-mono">
                   {t.expert.requestedOn} {formatDate(req.createdAt, language)}
                 </span>
               </div>

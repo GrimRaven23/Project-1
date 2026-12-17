@@ -26,8 +26,10 @@ async function parseError(res: Response): Promise<string> {
   }
 }
 
-export async function apiGet<T = unknown>(path: string): Promise<T> {
-  const res = await fetch(path, { credentials: "same-origin" });
+export async function apiGet<T = unknown>(path: string, init?: RequestInit): Promise<T> {
+  // `init` lets callers pass an AbortSignal so an unmounting component can
+  // cancel the in-flight request instead of resolving into a dead view.
+  const res = await fetch(path, { credentials: "same-origin", ...init });
   if (!res.ok) throw new ApiError(res.status, await parseError(res));
   return res.json() as Promise<T>;
 }
@@ -35,9 +37,11 @@ export async function apiGet<T = unknown>(path: string): Promise<T> {
 export async function apiSend<T = unknown>(
   path: string,
   method: "POST" | "PUT" | "DELETE",
-  body?: unknown
+  body?: unknown,
+  init?: Pick<RequestInit, "signal">
 ): Promise<T> {
   const res = await fetch(path, {
+    ...init,
     method,
     credentials: "same-origin",
     headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,

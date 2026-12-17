@@ -12,10 +12,10 @@ export const CaseTimeline: React.FC<{ logs: AuditLogEntry[] }> = ({ logs }) => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between mb-4">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
           {t.timeline.heading}
         </h4>
-        <span className="text-[11px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+        <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
           {t.timeline.immutable}
         </span>
       </div>
@@ -32,7 +32,7 @@ export const CaseTimeline: React.FC<{ logs: AuditLogEntry[] }> = ({ logs }) => {
                   <Activity className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
                   {tr(t.auditActions, entry.action)}
                 </span>
-                <span className="text-[11px] text-slate-400 font-mono">
+                <span className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
                   {formatDate(entry.timestamp, language)}
                 </span>
               </div>
