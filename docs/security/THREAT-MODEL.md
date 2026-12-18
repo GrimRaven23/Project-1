@@ -55,7 +55,7 @@ Anything **below** the ApiGuard line is unreachable without passing authenticati
 | Gap | Risk | Tracking |
 |---|---|---|
 | **No persistence** — state and audit trail vanish on restart; multi-instance deployments diverge | Availability/Repudiation: audit evidence lost; a restart is also a state-tampering vector with no detection | TD-P2-01 (top remaining debt) |
-| **Session revocation** — no server-side logout/blacklist; 24 h tokens valid until expiry | Stolen-token window up to 24 h; mitigation = rotate `JWT_SECRET` (kills all sessions) | SEC-014, `docs/SECURITY.md` §2 |
+| **Session revocation** — no server-side logout/blacklist; 24 h tokens valid until expiry | Stolen-token window up to 24 h; mitigation = rotate `JWT_SECRET` (kills all sessions) | SEC-014, `docs/security/SECURITY.md` §2 |
 | **Per-process rate limiting** — counters not shared across instances | Brute-force protection degrades if scaled horizontally | SEC-014 |
 | **No CSP / no app-level HSTS** — only X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy are set | XSS blast-radius not constrained by CSP; HSTS depends on the reverse proxy | TD-P3-08 |
 | **No global request throttling** beyond login | Volumetric DoS must be absorbed by proxy/infrastructure | deployment-owned |

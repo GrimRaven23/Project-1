@@ -61,7 +61,7 @@ Technical debt is categorized strictly by engineering impact and operational ris
 1. **TD-P3-01: Real-time Notification Engine** ⏳ **OPEN** — still a simulated badge; add SSE/polling endpoint when persistence exists.
 2. **TD-P3-02: PDF Commercial Offer Export** ⏳ **OPEN** — HTML-to-PDF export for approved offers.
 3. **TD-P3-03: Accessibility hardening** ⏳ **OPEN** — ARIA on modals, keyboard trap management, badge contrast (inherited finding, out of scope this pass).
-4. **TD-P3-04: End-to-end (Playwright) test layer** ⏳ **OPEN** — unit/integration coverage exists (26+30); no browser-level E2E. Previously advertised in `docs/CI-CD.md` was aspirational and has been removed.
+4. **TD-P3-04: End-to-end (Playwright) test layer** ⏳ **OPEN** — unit/integration coverage exists (26+30); no browser-level E2E. Previously advertised in `docs/development/CI-CD.md` was aspirational and has been removed.
 5. **TD-P3-05: Catalog administration UI** ⏳ **OPEN** — catalog is read-only for users; entries are labelled `(Demo)` fixtures.
 6. **TD-P3-06: Asset inventory editor (serials/warranties)** ⏳ **OPEN** — domain types exist; no interactive editor.
 7. **TD-P3-07: Admin user lifecycle management** ⏳ **OPEN** — `/admin` is read-only.

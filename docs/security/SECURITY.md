@@ -52,12 +52,12 @@ findings.
 | Control | Where |
 |---|---|
 | Session storage: HttpOnly / SameSite=Lax cookie only | `src/core/security/jwt.ts`, `/api/auth/login` |
-| RBAC permission matrix | `src/core/security/rbac.ts`, `docs/RBAC.md` |
+| RBAC permission matrix | `src/core/security/rbac.ts`, `docs/security/RBAC.md` |
 | IDOR record scoping (404 for out-of-scope) | `src/core/security/api-guard.ts` |
 | Request body validation (zod whitelists) | every `src/app/api/**/route.ts` |
 | Production secrets hard-fail | `src/core/security/jwt.ts` (`JWT_SECRET` missing/short) |
 | Dev persona endpoints blocked in production | `src/lib/dev/dev-guard.ts` |
 | Login brute-force limiting | `/api/auth/login` (in-memory sliding window) |
 | Security headers | `next.config.mjs` |
-| Full threat model | `docs/THREAT-MODEL.md` |
+| Full threat model | `docs/security/THREAT-MODEL.md` |
 | Audit findings & remediation history | `docs/audits/` |

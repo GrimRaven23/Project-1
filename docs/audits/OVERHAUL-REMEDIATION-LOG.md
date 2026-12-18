@@ -31,7 +31,7 @@ Priority key: **P0** login/security/data-loss/build · **P1** RBAC/customers/DB 
     (bundling broke PGlite's `import.meta.url` WASM resolution → runtime
     `ERR_INVALID_ARG_TYPE`).
 - **Files:** storage/audit/security/api layers, `next.config.mjs`,
-  `.gitignore` (`.data/`), `.env.example`, `docs/DATABASE.md`.
+  `.gitignore` (`.data/`), `.env.example`, `docs/data/DATABASE.md`.
 - **Tests:** `src/core/storage/persistence.test.ts` (9 tests: migration apply,
   seed idempotency, SQL round-trip, UNIQUE reject, orphan-case FK reject,
   stale-writer concurrency reject, audit tamper neutered, audit filters,

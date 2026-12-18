@@ -59,7 +59,7 @@ Actions (**UNVERIFIED for overhaul commits — not pushed**).
 | 43 | Docker image / compose orchestration | **Partial** | multi-stage non-root Dockerfile + compose reviewed; never executed here (no Docker CLI) |
 | 44 | Environment separation (local/dev/staging/prod) | **Implemented (config)** | env-gated mail, DB fail-closed in prod, dev-only routes; staging not provisioned |
 | 45 | Backup / restore | **Missing** | no documented/tested procedure (blocks PRODUCTION READY) |
-| 46 | Incident response runbook | **Partial** | `docs/SECURITY.md` + `THREAT-MODEL.md` exist; no incident playbook per scenario (§118) |
+| 46 | Incident response runbook | **Partial** | `docs/security/SECURITY.md` + `docs/security/THREAT-MODEL.md` exist; no incident playbook per scenario (§118) |
 | 47 | Data export (customer/case summary, PDF) | **Partial** | BOM CSV only |
 | 48 | First-run / empty-database acceptance | **Implemented (dev)** | empty states verified; production seeding refused by code gate (CODE) |
 | 49 | Documentation set (§102) | **Partial** | README, ARCHITECTURE, SECURITY, RBAC, DATABASE, CI-CD, VERSIONING, THREAT-MODEL present — **`TESTING.md` and `DEPLOYMENT.md` missing** |

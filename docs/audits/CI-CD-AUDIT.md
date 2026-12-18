@@ -95,7 +95,7 @@ The project repository includes 4 GitHub Actions workflow definitions in `.githu
 
 ### Remaining CI/CD Gaps (tracked in `TECHNICAL-DEBT.md`)
 
-1. **No E2E stage** — the Playwright/Integration stages in the original pipeline diagram did not exist; `docs/CI-CD.md` was corrected accordingly (TD-P3-04).
+1. **No E2E stage** — the Playwright/Integration stages in the original pipeline diagram did not exist; `docs/development/CI-CD.md` was corrected accordingly (TD-P3-04).
 2. **No container image scan** — Trivy scans the filesystem/lockfile; the release-built image is never scanned (TD-P2-05). Adding `scan-type: image` should precede any registry push. **Still open.**
 3. ~~**Docker build not in PR CI**~~ **CLOSED 2026-10-23** — a `Docker Image Build` job now runs in `ci.yml` on every push (build only, no registry push, no secrets). Added after the first release build failed on a builder-stage `NODE_ENV` defect that no other gate could catch (`FINAL-REMEDIATION-REPORT.md` §7.1).
 4. **SARIF upload requires GitHub Advanced Security on private repos** — this repository is public, so code-scanning upload works for free; if it is ever made private without GHAS, gate the upload step on `github.advanced_security.enabled` rather than weakening the scan itself.

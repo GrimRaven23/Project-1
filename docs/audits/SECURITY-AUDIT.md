@@ -196,7 +196,7 @@ A rigorous defensive security review was conducted across the codebase, covering
 - **Component:** `/api/auth/login`, `src/core/security/jwt.ts`
 - **Evidence:** the brute-force window (5 failures / 15 min per IP+email) lives in process memory; JWTs are stateless with a hardcoded 24 h expiry and **no revocation list**.
 - **Impact:** single-instance deployments retain full protection; multi-instance deployments do not share counters, and a stolen token remains valid until expiry unless `JWT_SECRET` is rotated.
-- **Decision:** **accepted for this stage** — the platform is a single-process application with no scaling deployment. Documented in README Known Limitations and `docs/SECURITY.md` (rotation is the documented kill switch).
+- **Decision:** **accepted for this stage** — the platform is a single-process application with no scaling deployment. Documented in README Known Limitations and `docs/security/SECURITY.md` (rotation is the documented kill switch).
 - **Status:** **ACCEPTED (documented)** — revisit before any horizontal scaling.
 
 ### SEC-015: Accepted-Risk List Was Scanner-Specific and Would Not Have Suppressed Findings *(new, found by the first live gated run)*

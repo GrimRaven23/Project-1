@@ -3,7 +3,7 @@
 > **Report Date:** October 23, 2026  
 > **Scope:** Full inherited-state audit → repair → re-verification of the `telcoqualify-enterprise` repository  
 > **Method:** audit first, test second, repair third, verify again — no fix is claimed without a green command run or live HTTP check  
-> **Preceded by:** `CURRENT-STATE-AUDIT.md`, `SECURITY-AUDIT.md`, `CI-CD-AUDIT.md`, `FUNCTIONAL-GAP-ANALYSIS.md`, `TECHNICAL-DEBT.md`, `REMEDIATION-LOG.md`, `docs/THREAT-MODEL.md`
+> **Preceded by:** `CURRENT-STATE-AUDIT.md`, `SECURITY-AUDIT.md`, `CI-CD-AUDIT.md`, `FUNCTIONAL-GAP-ANALYSIS.md`, `TECHNICAL-DEBT.md`, `REMEDIATION-LOG.md`, `docs/security/THREAT-MODEL.md`
 
 ---
 

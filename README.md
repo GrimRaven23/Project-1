@@ -5,8 +5,8 @@
 [![CI Quality Gate](https://github.com/GrimRaven23/Project-1/actions/workflows/ci.yml/badge.svg)](https://github.com/GrimRaven23/Project-1/actions/workflows/ci.yml)
 [![Security Scan](https://github.com/GrimRaven23/Project-1/actions/workflows/security.yml/badge.svg)](https://github.com/GrimRaven23/Project-1/actions/workflows/security.yml)
 [![License: Proprietary / Enterprise](https://img.shields.io/badge/License-Enterprise-blue.svg)](LICENSE)
-[![SemVer](https://img.shields.io/badge/SemVer-1.0.0-green.svg)](docs/VERSIONING.md)
-[![OWASP ASVS](https://img.shields.io/badge/OWASP-ASVS%205.x-red.svg)](docs/THREAT-MODEL.md)
+[![SemVer](https://img.shields.io/badge/SemVer-1.0.0-green.svg)](docs/development/VERSIONING.md)
+[![OWASP ASVS](https://img.shields.io/badge/OWASP-ASVS%205.x-red.svg)](docs/security/THREAT-MODEL.md)
 
 ---
 
@@ -462,21 +462,31 @@ telcoqualify-enterprise/
 │   ├── docker-compose.yml          # app + Postgres + reserved Redis + Mailpit (env-driven secrets)
 │   └── docker-compose.env.example  # Template for gitignored docker-compose.env
 ├── docs/
-│   ├── ARCHITECTURE.md             # System design & component diagram
-│   ├── RBAC.md                     # Role permission matrix
-│   ├── DATABASE.md                 # Data model & storage strategy
-│   ├── API.md                      # REST API surface documentation
-│   ├── SECURITY.md                 # Security policy
-│   ├── THREAT-MODEL.md             # STRIDE threat analysis
-│   ├── QUALIFICATION-ENGINE.md     # Rule engine specification
-│   ├── DECISIONS.md                # Architecture Decision Records
-│   ├── VERSIONING.md               # SemVer & release strategy
-│   ├── CI-CD.md                    # Pipeline documentation
-│   ├── DEVELOPMENT.md              # Developer onboarding guide
-│   └── audits/                     # Inherited-state audit & remediation deliverables
+│   ├── README.md                    # Documentation index (start here)
+│   ├── architecture/                # System design & decisions
+│   │   ├── ARCHITECTURE.md          # Component diagram, data flow, deployment architecture
+│   │   └── DECISIONS.md             # Architecture Decision Records
+│   ├── development/                 # Building & shipping
+│   │   ├── DEVELOPMENT.md           # Developer onboarding guide
+│   │   ├── CI-CD.md                 # Pipeline documentation
+│   │   ├── VERSIONING.md            # SemVer & release strategy
+│   │   └── API.md                   # REST & OpenAPI reference
+│   ├── security/                    # Threat & access control
+│   │   ├── SECURITY.md              # Security policy
+│   │   ├── THREAT-MODEL.md          # STRIDE threat analysis
+│   │   └── RBAC.md                  # Role permission matrix
+│   ├── data/                        # Persistence
+│   │   └── DATABASE.md              # Data model & storage strategy
+│   ├── domain/                      # Business rules
+│   │   └── QUALIFICATION-ENGINE.md  # Rule engine specification
+│   └── audits/                      # Inherited-state audit & remediation deliverables
 ├── scripts/
 │   ├── test-runner.mjs             # Custom business-rule test harness
 │   └── fix-node-modules.mjs        # Node modules repair utility
+├── sql/
+│   ├── 001_core_schema.sql          # Full schema DDL (mirrors migrations.ts, test-synced)
+│   ├── 002_rename_super_admin_to_root.sql  # SUPER_ADMIN → ROOT role rename
+│   └── README.md                    # How to apply these scripts
 ├── src/
 │   ├── app/                        # Next.js App Router pages
 │   │   ├── layout.tsx              # Root layout (providers, navbar, sidebar)
@@ -560,7 +570,7 @@ telcoqualify-enterprise/
 
 ### RBAC Roles
 
-See [docs/RBAC.md](docs/RBAC.md) for the complete permission matrix.
+See [docs/security/RBAC.md](docs/security/RBAC.md) for the complete permission matrix.
 
 | Role | Access Level |
 |------|-------------|
@@ -638,17 +648,19 @@ Verified during the 2026-10 inherited-state audit (details in
 
 | Document | Description |
 |----------|-------------|
-| [Architecture & System Design](docs/ARCHITECTURE.md) | Component diagram, data flow, deployment architecture |
-| [RBAC Permission Matrix](docs/RBAC.md) | Complete role-permission mapping |
-| [Threat Model](docs/THREAT-MODEL.md) | STRIDE analysis, trust boundaries, mitigations |
-| [Qualification Engine](docs/QUALIFICATION-ENGINE.md) | Rule engine design, domain rules, escalation logic |
-| [Database Schema](docs/DATABASE.md) | Data model, entity relationships, indexing strategy |
-| [REST API](docs/API.md) | API endpoints, request/response schemas |
-| [Security Policy](docs/SECURITY.md) | OWASP ASVS baseline, security controls |
-| [CI/CD Pipelines](docs/CI-CD.md) | Pipeline architecture, quality gates |
-| [Development Guide](docs/DEVELOPMENT.md) | Developer onboarding, coding standards |
-| [Architecture Decisions](docs/DECISIONS.md) | ADRs for key technical choices |
-| [Versioning](docs/VERSIONING.md) | SemVer policy, release governance |
+| [Documentation Index](docs/README.md) | Start here — every document grouped by concern |
+| [Architecture & System Design](docs/architecture/ARCHITECTURE.md) | Component diagram, data flow, deployment architecture |
+| [Architecture Decisions](docs/architecture/DECISIONS.md) | ADRs for key technical choices |
+| [RBAC Permission Matrix](docs/security/RBAC.md) | Complete role-permission mapping |
+| [Threat Model](docs/security/THREAT-MODEL.md) | STRIDE analysis, trust boundaries, mitigations |
+| [Security Policy](docs/security/SECURITY.md) | OWASP ASVS baseline, security controls |
+| [Qualification Engine](docs/domain/QUALIFICATION-ENGINE.md) | Rule engine design, domain rules, escalation logic |
+| [Database Schema](docs/data/DATABASE.md) | Data model, entity relationships, indexing strategy |
+| [SQL Scripts](sql/) | Standalone DDL to create the database by hand |
+| [REST API](docs/development/API.md) | API endpoints, request/response schemas |
+| [CI/CD Pipelines](docs/development/CI-CD.md) | Pipeline architecture, quality gates |
+| [Development Guide](docs/development/DEVELOPMENT.md) | Developer onboarding, coding standards |
+| [Versioning](docs/development/VERSIONING.md) | SemVer policy, release governance |
 
 ---
 

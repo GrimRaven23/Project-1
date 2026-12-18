@@ -17,6 +17,13 @@ The system runs on **real SQL persistence** (see
 | Tables actually created | `users`, `customers`, `contacts`, `sites`, `cases`, `audit_log`, `schema_migrations` |
 | Optimistic concurrency | `cases.version` checked inside a real transaction (`BEGIN/COMMIT/ROLLBACK`) |
 
+**Provisioning a database by hand:** the exact DDL for every migration lives
+in [`sql/`](../../sql/) at the repository root (`001_core_schema.sql`,
+`002_rename_super_admin_to_root.sql`). Those files are generated from
+`migrations.ts` (`node scripts/gen-sql.mjs`) and kept in step by
+`src/core/storage/sql-files.test.ts` — see [`sql/README.md`](../../sql/README.md)
+for how to apply them.
+
 **Enforced by the database itself (not only by application code):**
 
 - `customers.siren_or_vat` **UNIQUE** → duplicate-customer detection survives restarts
