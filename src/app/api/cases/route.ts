@@ -213,7 +213,12 @@ const CaseCreateSchema = z.object({
       firewallLicenseValid: z.boolean(),
       requiredSecurityCapabilities: z.array(z.string()).max(50),
       concurrentVpnUsersNeeded: z.number().int().min(0),
-      requiresCaptivePortal: z.boolean()
+      requiresCaptivePortal: z.boolean(),
+      // Optional enrichments present on DynamicQuestionnaireAnswer — without
+      // them here zod silently stripped the keys and the wizard's firewall
+      // model / compliance answers never reached the store.
+      existingFirewallModel: z.string().trim().max(120).optional(),
+      securityComplianceRequirement: z.string().trim().max(500).optional()
     })
     .optional()
 });

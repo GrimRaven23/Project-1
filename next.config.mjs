@@ -54,6 +54,31 @@ const securityHeaders = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // F-DX-02: keep test/runtime artifacts out of the dev watcher.
+  //
+  // `next dev` watches the whole project root. PGLite writes its WAL into
+  // `.data/` and Playwright drops traces into `test-results/` *while an E2E
+  // run is in progress* — every such write used to invalidate webpack and
+  // emit a Fast Refresh hot-update mid-test, which can cancel a page's
+  // in-flight data loads (observed: the case workspace wedged on its
+  // "Loading case…" spinner after both API responses had already been
+  // served). Production builds are unaffected; this is dev-only DX hygiene.
+  // The schema only allows `pollIntervalMs` at the top level, so the
+  // ignore patterns are merged in through the webpack hook below.
+  webpack: (config, { dev }) => {
+    if (dev) {
+      config.watchOptions = {
+        ...config.watchOptions,
+        ignored: [
+          "**/.data/**",
+          "**/test-results/**",
+          "**/playwright-report/**",
+          "**/*.tsbuildinfo",
+        ],
+      };
+    }
+    return config;
+  },
   // Keep the database drivers out of the webpack bundle. Bundling them breaks
   // PGlite's import.meta.url-based WASM resolution (ERR_INVALID_ARG_TYPE at
   // runtime) and pg's native module loading; both must resolve as real Node
