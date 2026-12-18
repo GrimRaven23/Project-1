@@ -469,6 +469,7 @@ telcoqualify-enterprise/
 │   ├── development/                 # Building & shipping
 │   │   ├── DEVELOPMENT.md           # Developer onboarding guide
 │   │   ├── CI-CD.md                 # Pipeline documentation
+│   │   ├── DEPLOYMENT.md            # Vercel + database deployment playbook
 │   │   ├── VERSIONING.md            # SemVer & release strategy
 │   │   └── API.md                   # REST & OpenAPI reference
 │   ├── security/                    # Threat & access control
@@ -634,6 +635,10 @@ Verified during the 2026-10 inherited-state audit (details in
 
 ### Deploying to Vercel
 
+> **Full step-by-step playbook:** [docs/development/DEPLOYMENT.md](docs/development/DEPLOYMENT.md)
+> — token creation, database provisioning, environment variables, first-boot
+> ROOT account, verification and troubleshooting.
+
 1. Add **`VERCEL_TOKEN`** (and optionally `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) in **GitHub → Settings → Secrets and variables → Actions**.
 2. Set the required production environment variables in Vercel (**Project Settings → Environment Variables**):
    - `DATABASE_URL` (PostgreSQL connection string, e.g. Neon)
@@ -659,6 +664,7 @@ Verified during the 2026-10 inherited-state audit (details in
 | [SQL Scripts](sql/) | Standalone DDL to create the database by hand |
 | [REST API](docs/development/API.md) | API endpoints, request/response schemas |
 | [CI/CD Pipelines](docs/development/CI-CD.md) | Pipeline architecture, quality gates |
+| [Deployment Guide](docs/development/DEPLOYMENT.md) | Vercel + PostgreSQL: token setup, env vars, verification, troubleshooting |
 | [Development Guide](docs/development/DEVELOPMENT.md) | Developer onboarding, coding standards |
 | [Versioning](docs/development/VERSIONING.md) | SemVer policy, release governance |
 

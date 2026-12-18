@@ -19,6 +19,7 @@ documentation suite table.
 | [CI-CD.md](development/CI-CD.md) | Pipeline architecture, quality gates, release flow |
 | [VERSIONING.md](development/VERSIONING.md) | SemVer policy, release governance |
 | [API.md](development/API.md) | REST & OpenAPI reference: endpoints, request/response schemas |
+| [DEPLOYMENT.md](development/DEPLOYMENT.md) | Vercel + managed Postgres: token, database, env vars, verification, troubleshooting |
 
 ## `security/` — threat & access control
 
